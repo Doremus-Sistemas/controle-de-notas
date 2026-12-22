@@ -147,7 +147,7 @@
         }
 
         .glass-panel {
-            background: rgba(255, 255, 255, 0.94);
+            background: rgba(255, 255, 255, 0.96);
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
         }
@@ -157,16 +157,16 @@
     <div id="root"></div>
 
     <script type="text/babel" data-type="module">
-        import React, { useState, useEffect, useMemo, useRef } from 'react';
+        import React, { useState, useEffect, useMemo } from 'react';
         import { createRoot } from 'react-dom/client';
         import { 
-            Plus, List, LayoutDashboard, Upload, Trash2, Search, Paperclip,
-            TrendingUp, Calendar, AlertCircle, Clock, Package, CheckCircle2,
-            Filter, CalendarDays, Menu, X, FilePlus, UploadCloud, Check, Save,
-            ArrowRight, RefreshCw, FileText, Briefcase, Pencil, XCircle, User,
-            ChevronRight, Cloud, Settings, Building2, Tag, ChevronDown, Mail, Copy, 
-            CheckSquare, MessageSquare, AlertTriangle, ShieldCheck, ExternalLink, HelpCircle,
-            Send, Download, Users, AtSign, Sparkles, FileSpreadsheet, Info
+            Plus, List, LayoutDashboard, Trash2, Search, Paperclip,
+            AlertCircle, Clock, Package, CheckCircle2, CalendarDays,
+            Menu, X, FilePlus, UploadCloud, Check, Save, ArrowRight,
+            RefreshCw, FileText, Briefcase, Pencil, User, ChevronRight,
+            Cloud, Settings, Building2, Tag, ChevronDown, Mail, Copy, 
+            CheckSquare, MessageSquare, AlertTriangle, ShieldCheck,
+            Send, Download, Users, Sparkles, ExternalLink, FileSpreadsheet
         } from 'lucide-react';
         
         import { initializeApp } from 'firebase/app';
@@ -187,7 +187,6 @@
         const db = getDatabase(app);
         const gerarID = () => Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
 
-        // Helpers de formatação
         const formatMoeda = (val) => {
             const num = parseFloat(val) || 0;
             return num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -198,8 +197,6 @@
             const p = s.split('-'); 
             return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : s; 
         };
-
-        const validarEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
         const getStatusConfig = (status) => {
             switch(status) {
@@ -239,80 +236,69 @@
             return 'border-slate-200 bg-white text-slate-700 focus:ring-blue-500';
         };
 
-        // Função utilitária para baixar DataURL
-        const baixarDataUrl = (dataUrl, nomeArquivo) => {
-            if (!dataUrl) return;
-            const link = document.createElement('a');
-            link.href = dataUrl;
-            link.download = nomeArquivo || 'documento.pdf';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-        };
+        // Componente de Chips de E-mail (Para e CC)
+        function EmailChipsInput({ label, emails, setEmails, placeholder, suggestions = [] }) {
+            const [inputVal, setInputVal] = useState('');
 
-        // Componente de Chips de E-mail (Destinatários / CC)
-        function EmailChipsInput({ label, emails, onChange, placeholder, sugestoes = [] }) {
-            const [inputValue, setInputValue] = useState('');
-            const [showSugestoes, setShowSugestoes] = useState(false);
-
-            const adicionarEmail = (emailRaw) => {
-                const email = emailRaw.trim().toLowerCase();
-                if (!email) return;
-                if (validarEmail(email) && !emails.includes(email)) {
-                    onChange([...emails, email]);
-                    setInputValue('');
+            const addEmail = (raw) => {
+                const parts = raw.split(/[,;\s]+/).map(e => e.trim()).filter(Boolean);
+                const validos = parts.filter(e => e.includes('@') && !emails.includes(e));
+                if (validos.length > 0) {
+                    setEmails([...emails, ...validos]);
                 }
+                setInputVal('');
             };
 
             const handleKeyDown = (e) => {
-                if (['Enter', ',', ';', 'Tab'].includes(e.key)) {
-                    e.preventDefault();
-                    adicionarEmail(inputValue);
-                } else if (e.key === 'Backspace' && !inputValue && emails.length > 0) {
-                    onChange(emails.slice(0, -1));
+                if (['Enter', 'Tab', ',', ';'].includes(e.key)) {
+                    if (inputVal.trim()) {
+                        e.preventDefault();
+                        addEmail(inputVal);
+                    }
+                } else if (e.key === 'Backspace' && !inputVal && emails.length > 0) {
+                    setEmails(emails.slice(0, -1));
                 }
             };
 
-            const removerEmail = (emailToRemove) => {
-                onChange(emails.filter(e => e !== emailToRemove));
+            const removeEmail = (target) => {
+                setEmails(emails.filter(e => e !== target));
             };
 
-            const sugestoesFiltradas = sugestoes.filter(s => !emails.includes(s) && s.toLowerCase().includes(inputValue.toLowerCase()));
+            const sugestoesDisponiveis = suggestions.filter(s => !emails.includes(s));
 
             return (
-                <div className="relative">
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1 block">{label}</label>
-                    <div className="flex flex-wrap items-center gap-1.5 p-2 bg-white border border-slate-200 rounded-xl focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 transition-all min-h-[42px]">
-                        {emails.map(email => (
-                            <span key={email} className="inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 border border-indigo-200/80 px-2.5 py-0.5 rounded-lg text-xs font-semibold">
-                                {email}
-                                <button type="button" onClick={() => removerEmail(email)} className="hover:text-rose-600 transition-colors">
+                <div className="space-y-1.5">
+                    <label className="label-premium">{label}</label>
+                    <div className="min-h-[42px] p-1.5 rounded-xl border border-slate-200 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 flex flex-wrap items-center gap-1.5 transition-all">
+                        {emails.map((em, idx) => (
+                            <span key={idx} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                {em}
+                                <button type="button" onClick={() => removeEmail(em)} className="text-blue-400 hover:text-blue-700">
                                     <X size={12}/>
                                 </button>
                             </span>
                         ))}
                         <input
                             type="email"
-                            value={inputValue}
-                            onChange={e => { setInputValue(e.target.value); setShowSugestoes(true); }}
+                            value={inputVal}
+                            onChange={e => setInputVal(e.target.value)}
                             onKeyDown={handleKeyDown}
-                            onBlur={() => setTimeout(() => { adicionarEmail(inputValue); setShowSugestoes(false); }, 180)}
-                            onFocus={() => setShowSugestoes(true)}
+                            onBlur={() => { if (inputVal.trim()) addEmail(inputVal); }}
                             placeholder={emails.length === 0 ? placeholder : "Adicionar mais..."}
-                            className="flex-1 min-w-[160px] text-xs outline-none bg-transparent text-slate-800"
+                            className="flex-1 min-w-[160px] text-xs px-2 py-1 outline-none bg-transparent text-slate-700"
                         />
                     </div>
-                    {showSugestoes && sugestoesFiltradas.length > 0 && (
-                        <div className="absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg z-30 py-1 max-h-40 overflow-y-auto">
-                            <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Contatos Frequentes</div>
-                            {sugestoesFiltradas.map(sug => (
+                    {sugestoesDisponiveis.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                            <span className="text-[10px] font-bold text-slate-400 mr-1">Frequentes:</span>
+                            {sugestoesDisponiveis.map((sug, i) => (
                                 <button
-                                    key={sug}
+                                    key={i}
                                     type="button"
-                                    onMouseDown={() => adicionarEmail(sug)}
-                                    className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2 font-medium transition-colors"
+                                    onClick={() => setEmails([...emails, sug])}
+                                    className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 font-semibold border border-slate-200/80 transition-colors"
                                 >
-                                    <AtSign size={12} className="text-slate-400"/> {sug}
+                                    + {sug}
                                 </button>
                             ))}
                         </div>
@@ -340,38 +326,39 @@
             const [notaParaDeletar, setNotaParaDeletar] = useState(null);
             const [modalObservacao, setModalObservacao] = useState(null);
             
-            // Configurações de E-mail e Contatos (Sincronizadas com Firebase)
-            const [configEmail, setConfigEmail] = useState({
-                destinatariosPadrao: [],
-                ccPadrao: [],
-                contatosFrequentes: [],
-                assinaturaNome: '',
-                assinaturaCargo: '',
-                webhookUrl: '' // Opcional: URL de webhook (Make/Zapier/Backend) para envio real com anexos
-            });
-
-            // Seleção e Modal de E-mail
+            // Seleção e Módulo de E-mail Avançado
             const [notasSelecionadas, setNotasSelecionadas] = useState([]);
             const [modoSelecao, setModoSelecao] = useState(false);
             const [modalEmailAberto, setModalEmailAberto] = useState(false);
+            const [notasNoEmail, setNotasNoEmail] = useState([]);
             const [emailPara, setEmailPara] = useState([]);
             const [emailCc, setEmailCc] = useState([]);
             const [emailAssunto, setEmailAssunto] = useState('');
             const [emailMensagemExtra, setEmailMensagemExtra] = useState('');
-            const [incluirObsEmail, setIncluirObsEmail] = useState(true);
-            const [anexosEmail, setAnexosEmail] = useState([]); // { id, numero, nome, dataUrl, ativo }
-            const [carregandoAnexos, setCarregandoAnexos] = useState(false);
+            const [incluirObsEmail, setIncluirObsEmail] = useState(false);
+            const [anexosEmail, setAnexosEmail] = useState([]);
+            const [carregandoAnexosEmail, setCarregandoAnexosEmail] = useState(false);
             const [enviandoEmail, setEnviandoEmail] = useState(false);
             const [copiado, setCopiado] = useState(false);
+
+            // Configurações salvas no Firebase
+            const [configEmail, setConfigEmail] = useState({
+                paraPadrao: [],
+                ccPadrao: [],
+                contatosFrequentes: [],
+                assinaturaNome: '',
+                assinaturaCargo: '',
+                webhookUrl: ''
+            });
 
             // Sistema de Notificações Toast
             const [toast, setToast] = useState(null);
             const showToast = (mensagem, tipo = 'info') => {
                 setToast({ mensagem, tipo });
-                setTimeout(() => setToast(null), 3500);
+                setTimeout(() => setToast(null), 3800);
             };
 
-            // Sincronização de Notas Fiscais
+            // Sincroniza Notas Fiscais
             useEffect(() => {
                 const notasRef = ref(db, 'notasFiscais');
                 const unsubscribe = onValue(notasRef, (snapshot) => {
@@ -393,21 +380,28 @@
                 return () => unsubscribe();
             }, []);
 
-            // Sincronização de Configurações de E-mail
+            // Sincroniza Configurações de E-mail
             useEffect(() => {
-                const cfgRef = ref(db, 'configuracoes/email');
-                const unsub = onValue(cfgRef, (snap) => {
+                const configRef = ref(db, 'configuracoes/email');
+                const unsub = onValue(configRef, (snap) => {
                     if (snap.exists()) {
-                        setConfigEmail(prev => ({ ...prev, ...snap.val() }));
+                        const val = snap.val();
+                        setConfigEmail({
+                            paraPadrao: val.paraPadrao || [],
+                            ccPadrao: val.ccPadrao || [],
+                            contatosFrequentes: val.contatosFrequentes || [],
+                            assinaturaNome: val.assinaturaNome || '',
+                            assinaturaCargo: val.assinaturaCargo || '',
+                            webhookUrl: val.webhookUrl || ''
+                        });
                     }
                 });
                 return () => unsub();
             }, []);
 
-            const salvarConfigEmail = async (novaConfig) => {
+            const salvarConfiguracoes = async (novaConfig) => {
                 try {
                     await set(ref(db, 'configuracoes/email'), novaConfig);
-                    setConfigEmail(novaConfig);
                     showToast("Configurações de e-mail salvas com sucesso!", "success");
                 } catch (e) {
                     showToast("Erro ao salvar configurações.", "error");
@@ -418,13 +412,19 @@
                 try {
                     const id = novaNota.id || gerarID();
                     const base64 = novaNota.arquivoDataUrl;
-                    const dadosLista = { ...novaNota, id };
+                    const isAmostraStatus = novaNota.status === 'aguardando_amostra';
+                    const dadosLista = { 
+                        ...novaNota, 
+                        id,
+                        codigosAmostra: isAmostraStatus ? (novaNota.codigosAmostra || 'AM') : null,
+                        centroCusto: isAmostraStatus ? (novaNota.centroCusto || null) : null
+                    };
                     delete dadosLista.arquivoDataUrl;
 
                     await set(ref(db, 'notasFiscais/' + id), dadosLista);
                     if (base64) await set(ref(db, 'arquivos/' + id), base64);
                     
-                    showToast(`Nota Fiscal #${novaNota.numero || 'sem número'} cadastrada com sucesso!`, 'success');
+                    showToast(`Nota Fiscal #${novaNota.numero || 'S/N'} cadastrada com sucesso!`, 'success');
                     setActiveTab('historico');
                 } catch (e) {
                     showToast("Erro de sincronização ao salvar documento.", "error");
@@ -435,15 +435,15 @@
                 e.preventDefault();
                 try {
                     const { id, valor, dataLancamento, numero, fornecedor, status, codigosAmostra, centroCusto, observacao } = editingNota;
-                    const isAmostra = status === 'aguardando_amostra';
+                    const ehAmostra = status === 'aguardando_amostra';
                     await update(ref(db, 'notasFiscais/' + id), { 
                         valor, 
                         dataLancamento, 
                         numero, 
                         fornecedor, 
                         status, 
-                        codigosAmostra: isAmostra ? (codigosAmostra || null) : null,
-                        centroCusto: isAmostra ? (centroCusto || null) : null,
+                        codigosAmostra: ehAmostra ? (codigosAmostra || null) : null,
+                        centroCusto: ehAmostra ? (centroCusto || null) : null,
                         observacao: observacao || null
                     });
                     setEditingNota(null);
@@ -487,6 +487,7 @@
                 }
             };
 
+            // Ao alternar status fora de aguardando_amostra, limpa codigosAmostra para não vincular e-mail como amostra por engano
             const alternarStatus = async (nota) => {
                 let novoStatus = 'pendente';
                 if (nota.status === 'pendente') novoStatus = 'aguardando_amostra';
@@ -526,7 +527,11 @@
             };
 
             const marcarLancada = async (id) => {
-                await update(ref(db, 'notasFiscais/' + id), { status: 'lancada' });
+                await update(ref(db, 'notasFiscais/' + id), { 
+                    status: 'lancada',
+                    codigosAmostra: null,
+                    centroCusto: null
+                });
                 showToast("Nota marcada como lançada!", "success");
             };
 
@@ -550,6 +555,36 @@
                 }
             };
 
+            // Exportar CSV/Excel
+            const exportarCSV = () => {
+                if (notasFiltradas.length === 0) {
+                    showToast("Nenhuma nota para exportar.", "error");
+                    return;
+                }
+                const headers = ["Numero NF", "Fornecedor", "Data Lancamento", "Status", "Classificacao", "Valor Bruto", "Codigos Amostra", "Centro de Custo", "Observacao"];
+                const rows = notasFiltradas.map(n => [
+                    `"${(n.numero || '').replace(/"/g, '""')}"`,
+                    `"${(n.fornecedor || '').replace(/"/g, '""')}"`,
+                    `"${formatData(n.dataLancamento)}"`,
+                    `"${getStatusConfig(n.status).label}"`,
+                    `"${n.classificacao || 'padrao'}"`,
+                    `"${formatMoeda(n.valor)}"`,
+                    `"${(n.codigosAmostra || '').replace(/"/g, '""')}"`,
+                    `"${(n.centroCusto || '').replace(/"/g, '""')}"`,
+                    `"${(n.observacao || '').replace(/"/g, '""')}"`
+                ]);
+                const csvContent = "\uFEFF" + [headers.join(";"), ...rows.map(r => r.join(";"))].join("\n");
+                const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `notas_fiscais_doremus_${new Date().toISOString().slice(0,10)}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast("Planilha exportada com sucesso!", "success");
+            };
+
+            // Seleção de Notas
             const handleSelectNota = (id) => {
                 setNotasSelecionadas(prev => prev.includes(id) ? prev.filter(nId => nId !== id) : [...prev, id]);
             };
@@ -567,228 +602,219 @@
                 setModoSelecao(!modoSelecao);
             };
 
-            // Abrir Modal de E-mail carregando automaticamente os anexos e contatos padrão
-            const abrirModalEmail = async () => {
-                const notasEmail = notasSelecionadas.map(id => notas.find(n => n.id === id)).filter(Boolean);
-                if (notasEmail.length === 0) return;
-
-                const isSingular = notasEmail.length === 1;
-                const containsAmostras = notasEmail.some(n => n.status === 'aguardando_amostra');
-
-                let assuntoSugerido = '';
-                if (containsAmostras) {
-                    assuntoSugerido = isSingular 
-                        ? `Classificação de Amostra - NF #${notasEmail[0].numero}` 
-                        : `Classificação de Amostras (${notasEmail.length} Notas Fiscais)`;
-                } else {
-                    assuntoSugerido = isSingular 
-                        ? `Classificação de Nota Fiscal - NF #${notasEmail[0].numero}` 
-                        : `Classificação de Notas Fiscais (${notasEmail.length} Faturas)`;
+            // ABERTURA DO COMPOSITOR DE E-MAIL COM ANEXOS AUTOMÁTICOS
+            const iniciarEnvioEmail = async (listaIds) => {
+                const ids = listaIds && listaIds.length > 0 ? listaIds : notasSelecionadas;
+                const notasAlvo = ids.map(id => notas.find(n => n.id === id)).filter(Boolean);
+                if (notasAlvo.length === 0) {
+                    showToast("Selecione pelo menos uma nota fiscal.", "error");
+                    return;
                 }
 
-                setEmailPara(configEmail.destinatariosPadrao || []);
+                setNotasNoEmail(notasAlvo);
+                setEmailPara(configEmail.paraPadrao || []);
                 setEmailCc(configEmail.ccPadrao || []);
-                setEmailAssunto(assuntoSugerido);
                 setEmailMensagemExtra('');
                 setCopiado(false);
-                setModalEmailAberto(true);
-                setCarregandoAnexos(true);
 
-                // Buscar anexos no Firebase
+                const isSingular = notasAlvo.length === 1;
+                const containsAmostras = notasAlvo.some(n => n.status === 'aguardando_amostra');
+
+                if (containsAmostras) {
+                    setEmailAssunto(
+                        isSingular 
+                            ? `Classificação de Amostra - NF #${notasAlvo[0].numero} (${notasAlvo[0].fornecedor || 'Doremus'})`
+                            : `Classificação de Amostras - (${notasAlvo.length} Notas Fiscais)`
+                    );
+                } else {
+                    setEmailAssunto(
+                        isSingular
+                            ? `Classificação de Nota Fiscal - NF #${notasAlvo[0].numero} (${notasAlvo[0].fornecedor || 'Doremus'})`
+                            : `Classificação de Notas Fiscais - (${notasAlvo.length} Faturas)`
+                    );
+                }
+
+                setModalEmailAberto(true);
+                setCarregandoAnexosEmail(true);
+
+                // Busca os anexos PDF/XML de cada nota selecionada no Firebase
                 const listaAnexos = [];
-                for (const nota of notasEmail) {
-                    if (nota.arquivoNome) {
+                for (const n of notasAlvo) {
+                    if (n.arquivoNome) {
                         try {
-                            const snap = await get(ref(db, 'arquivos/' + nota.id));
+                            const snap = await get(ref(db, 'arquivos/' + n.id));
                             if (snap.exists()) {
                                 listaAnexos.push({
-                                    id: nota.id,
-                                    numero: nota.numero,
-                                    nome: nota.arquivoNome,
+                                    notaId: n.id,
+                                    numero: n.numero,
+                                    nome: n.arquivoNome,
                                     dataUrl: snap.val(),
                                     ativo: true
                                 });
                             }
-                        } catch (e) {
-                            console.error("Erro ao carregar anexo da nota", nota.numero, e);
+                        } catch (err) {
+                            console.warn("Falha ao buscar anexo da nota", n.id);
                         }
                     }
                 }
                 setAnexosEmail(listaAnexos);
-                setCarregandoAnexos(false);
+                setCarregandoAnexosEmail(false);
             };
 
-            // Adicionar anexo manual extra ao e-mail
-            const adicionarAnexoExtra = (e) => {
-                const file = e.target.files[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    setAnexosEmail(prev => [...prev, {
-                        id: 'extra_' + gerarID(),
-                        numero: 'Extra',
-                        nome: file.name,
-                        dataUrl: ev.target.result,
-                        ativo: true
-                    }]);
-                    showToast(`Anexo "${file.name}" adicionado ao e-mail.`, "success");
-                };
-                reader.readAsDataURL(file);
-                e.target.value = '';
-            };
-
-            // Gerar HTML Premium do E-mail
+            // Geração dinâmica do HTML Rico e Moderno do E-mail
             const emailHtmlGerado = useMemo(() => {
-                const notasEmail = notasSelecionadas.map(id => notas.find(n => n.id === id)).filter(Boolean);
-                if (notasEmail.length === 0) return '';
+                if (notasNoEmail.length === 0) return '';
 
                 const hora = new Date().getHours();
                 let saudacao = 'Bom dia';
                 if (hora >= 12 && hora < 18) saudacao = 'Boa tarde';
                 else if (hora >= 18) saudacao = 'Boa noite';
 
-                const isSingular = notasEmail.length === 1;
-                const containsAmostras = notasEmail.some(n => n.status === 'aguardando_amostra');
-                const totalValor = notasEmail.reduce((acc, n) => acc + (parseFloat(n.valor) || 0), 0);
-                const anexosAtivos = anexosEmail.filter(a => a.ativo);
+                const isSingular = notasNoEmail.length === 1;
+                // Apenas considera amostra se o status atual realmente for 'aguardando_amostra'
+                const containsAmostras = notasNoEmail.some(n => n.status === 'aguardando_amostra');
+                const totalValor = notasNoEmail.reduce((acc, n) => acc + (parseFloat(n.valor) || 0), 0);
+                const qtdAnexosAtivos = anexosEmail.filter(a => a.ativo).length;
 
-                const fraseAbertura = containsAmostras
-                    ? (isSingular
-                        ? 'Segue abaixo os dados para classificação da nota fiscal de amostra e seu respectivo centro de custo:'
-                        : 'Seguem abaixo os dados para classificação das notas fiscais de amostras e seus respectivos centros de custo:')
-                    : (isSingular
-                        ? 'Segue abaixo os dados da nota fiscal para classificação e lançamento (documento em anexo):'
-                        : 'Seguem abaixo os dados das notas fiscais para classificação e lançamento (documentos em anexo):');
+                let fraseAbertura = '';
+                if (containsAmostras) {
+                    fraseAbertura = isSingular
+                        ? `Segue abaixo os dados para classificação da nota fiscal de amostra e seu respectivo centro de custo:`
+                        : `Seguem abaixo os dados para classificação das notas fiscais de amostra e seus respectivos centros de custo:`;
+                } else {
+                    fraseAbertura = isSingular
+                        ? `Segue abaixo os dados da nota fiscal e fornecedor para classificação contábil${qtdAnexosAtivos > 0 ? ' (documento em anexo)' : ''}:`
+                        : `Seguem abaixo as informações das notas fiscais e fornecedores para classificação contábil${qtdAnexosAtivos > 0 ? ' (documentos em anexo)' : ''}:`;
+                }
 
-                const linhasTabela = notasEmail.map((n, idx) => {
-                    const bg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
-                    let amostraTexto = n.codigosAmostra || '-';
-                    if (amostraTexto.toUpperCase().includes('AM1484') && (n.centroCusto || '').includes('2232')) {
-                        amostraTexto += ' <span style="color:#64748b; font-size:11px; font-style:italic;">(Análise lab.)</span>';
-                    }
-
-                    const colunas = containsAmostras ? `
-                        <td style="padding:12px 14px; border-bottom:1px solid #e2e8f0; color:#0f172a; font-weight:700; font-family:'Courier New', monospace;">#${n.numero || 'S/N'}</td>
-                        <td style="padding:12px 14px; border-bottom:1px solid #e2e8f0; color:#334155;">${n.fornecedor || '---'}</td>
-                        <td style="padding:12px 14px; border-bottom:1px solid #e2e8f0; text-align:center;">
-                            <span style="display:inline-block; background:#f3e8ff; color:#6b21a8; border:1px solid #e9d5ff; padding:3px 8px; border-radius:6px; font-size:11px; font-weight:700;">${amostraTexto}</span>
-                        </td>
-                        <td style="padding:12px 14px; border-bottom:1px solid #e2e8f0; text-align:center; color:#1e40af; font-weight:700;">${n.centroCusto || '-'}</td>
-                    ` : `
-                        <td style="padding:12px 14px; border-bottom:1px solid #e2e8f0; color:#0f172a; font-weight:700; font-family:'Courier New', monospace;">#${n.numero || 'S/N'}</td>
-                        <td style="padding:12px 14px; border-bottom:1px solid #e2e8f0; color:#334155;">${n.fornecedor || '---'}</td>
-                        <td style="padding:12px 14px; border-bottom:1px solid #e2e8f0; text-align:center; color:#64748b;">${formatData(n.dataLancamento)}</td>
-                        <td style="padding:12px 14px; border-bottom:1px solid #e2e8f0; text-align:right; color:#0f172a; font-weight:700;">R$ ${formatMoeda(n.valor)}</td>
-                    `;
-
-                    const linhaObs = (incluirObsEmail && n.observacao) ? `
-                        <tr style="background:#fffbeb;">
-                            <td colspan="4" style="padding:8px 14px; font-size:12px; color:#92400e; border-bottom:1px solid #fde68a;">
-                                <strong>Observação / Motivo:</strong> ${n.observacao}
-                            </td>
-                        </tr>
-                    ` : '';
-
-                    return `<tr style="background:${bg};">${colunas}</tr>${linhaObs}`;
-                }).join('');
-
-                const cabecalhoTabela = containsAmostras ? `
-                    <th style="padding:11px 14px; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:0.05em;">Nota Fiscal</th>
-                    <th style="padding:11px 14px; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:0.05em;">Fornecedor</th>
-                    <th style="padding:11px 14px; text-align:center; font-size:11px; text-transform:uppercase; letter-spacing:0.05em;">Código AM</th>
-                    <th style="padding:11px 14px; text-align:center; font-size:11px; text-transform:uppercase; letter-spacing:0.05em;">C. Custo</th>
-                ` : `
-                    <th style="padding:11px 14px; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:0.05em;">Nota Fiscal</th>
-                    <th style="padding:11px 14px; text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:0.05em;">Fornecedor</th>
-                    <th style="padding:11px 14px; text-align:center; font-size:11px; text-transform:uppercase; letter-spacing:0.05em;">Data</th>
-                    <th style="padding:11px 14px; text-align:right; font-size:11px; text-transform:uppercase; letter-spacing:0.05em;">Valor Bruto</th>
-                `;
-
-                const blocoAnexos = anexosAtivos.length > 0 ? `
-                    <div style="margin-top:18px; padding:12px 16px; background:#f1f5f9; border-radius:10px; border:1px solid #e2e8f0;">
-                        <p style="margin:0 0 6px 0; font-size:11px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.04em;">
-                            📎 Documentos em Anexo (${anexosAtivos.length})
-                        </p>
-                        <p style="margin:0; font-size:12px; color:#334155;">
-                            ${anexosAtivos.map(a => `<span style="display:inline-block; background:#ffffff; border:1px solid #cbd5e1; padding:2px 8px; border-radius:6px; margin:2px 4px 2px 0; font-family:monospace; font-size:11px;">${a.nome}</span>`).join('')}
-                        </p>
-                    </div>
-                ` : '';
-
-                const blocoExtra = emailMensagemExtra.trim() ? `
-                    <div style="margin:14px 0; padding:12px 16px; background:#eff6ff; border-left:4px solid #3b82f6; border-radius:6px; font-size:13px; color:#1e3a8a;">
-                        ${emailMensagemExtra.replace(/\n/g, '<br/>')}
-                    </div>
-                ` : '';
-
-                return `
-                    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; max-width: 680px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 20px rgba(15,23,42,0.06);">
-                        <!-- Cabeçalho Institucional -->
-                        <div style="background: linear-gradient(135deg, #1e3a8a 0%, #3730a3 100%); padding: 22px 26px; color: #ffffff;">
-                            <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                                <tr>
-                                    <td>
-                                        <p style="margin:0; font-size:11px; text-transform:uppercase; letter-spacing:0.12em; color:#bfdbfe; font-weight:700;">Doremus &bull; Gestão Fiscal</p>
-                                        <h2 style="margin:4px 0 0 0; font-size:19px; font-weight:800; color:#ffffff;">
-                                            ${containsAmostras ? 'Classificação de Amostras' : 'Classificação de Notas Fiscais'}
-                                        </h2>
-                                    </td>
-                                    <td align="right" style="vertical-align:middle;">
-                                        <span style="display:inline-block; background:rgba(255,255,255,0.16); padding:6px 12px; border-radius:99px; font-size:12px; font-weight:700; color:#ffffff; border:1px solid rgba(255,255,255,0.2);">
-                                            ${notasEmail.length} ${notasEmail.length === 1 ? 'Nota' : 'Notas'}
-                                        </span>
+                let linhasHtml = '';
+                if (containsAmostras) {
+                    notasNoEmail.forEach((n, idx) => {
+                        let amostra = n.codigosAmostra || '-';
+                        let cc = n.centroCusto || '-';
+                        if (amostra.toUpperCase().includes('AM1484') && cc.includes('2232')) {
+                            amostra += ' <span style="color:#64748b; font-style:italic; font-size:11px;">(Análise laboratorial)</span>';
+                        }
+                        const bg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+                        linhasHtml += `
+                            <tr style="background-color: ${bg};">
+                                <td style="padding: 12px 14px; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #0f172a; text-align: center;">#${n.numero}</td>
+                                <td style="padding: 12px 14px; border-bottom: 1px solid #e2e8f0; color: #334155;">${n.fornecedor || '---'}</td>
+                                <td style="padding: 12px 14px; border-bottom: 1px solid #e2e8f0; text-align: center;">
+                                    <span style="background-color: #f3e8ff; color: #6b21a8; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; display: inline-block;">${amostra}</span>
+                                </td>
+                                <td style="padding: 12px 14px; border-bottom: 1px solid #e2e8f0; text-align: center; font-weight: 600; color: #1e40af;">${cc}</td>
+                            </tr>
+                        `;
+                        if (incluirObsEmail && n.observacao) {
+                            linhasHtml += `
+                                <tr style="background-color: #fffbeb;">
+                                    <td colspan="4" style="padding: 8px 14px; font-size: 12px; color: #92400e; border-bottom: 1px solid #fde68a;">
+                                        <strong>Observação:</strong> ${n.observacao}
                                     </td>
                                 </tr>
-                            </table>
-                        </div>
+                            `;
+                        }
+                    });
+                } else {
+                    notasNoEmail.forEach((n, idx) => {
+                        const bg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+                        linhasHtml += `
+                            <tr style="background-color: ${bg};">
+                                <td style="padding: 12px 14px; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #0f172a; text-align: center;">#${n.numero}</td>
+                                <td style="padding: 12px 14px; border-bottom: 1px solid #e2e8f0; color: #334155; font-weight: 500;">${n.fornecedor || '---'}</td>
+                                <td style="padding: 12px 14px; border-bottom: 1px solid #e2e8f0; color: #64748b; text-align: center;">${formatData(n.dataLancamento)}</td>
+                                <td style="padding: 12px 14px; border-bottom: 1px solid #e2e8f0; text-align: right; font-weight: 700; color: #0f172a;">R$ ${formatMoeda(n.valor)}</td>
+                            </tr>
+                        `;
+                        if (incluirObsEmail && n.observacao) {
+                            linhasHtml += `
+                                <tr style="background-color: #fffbeb;">
+                                    <td colspan="4" style="padding: 8px 14px; font-size: 12px; color: #92400e; border-bottom: 1px solid #fde68a;">
+                                        <strong>Observação:</strong> ${n.observacao}
+                                    </td>
+                                </tr>
+                            `;
+                        }
+                    });
+                }
 
-                        <!-- Corpo do E-mail -->
-                        <div style="padding: 24px 26px; color: #1e293b; font-size: 14px; line-height: 1.6;">
-                            <p style="margin: 0 0 10px 0;">Olá, <strong>${saudacao.toLowerCase()}</strong>!</p>
-                            <p style="margin: 0 0 16px 0; color:#475569;">${fraseAbertura}</p>
+                const cabecalhoTabela = containsAmostras
+                    ? `
+                        <tr style="background-color: #1e293b; color: #ffffff;">
+                            <th style="padding: 11px 14px; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-top-left-radius: 8px;">Nº Nota</th>
+                            <th style="padding: 11px 14px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Fornecedor</th>
+                            <th style="padding: 11px 14px; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Código(s) AM</th>
+                            <th style="padding: 11px 14px; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-top-right-radius: 8px;">Centro de Custo</th>
+                        </tr>
+                    `
+                    : `
+                        <tr style="background-color: #1e3a8a; color: #ffffff;">
+                            <th style="padding: 11px 14px; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-top-left-radius: 8px;">Nº Nota</th>
+                            <th style="padding: 11px 14px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Fornecedor</th>
+                            <th style="padding: 11px 14px; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;">Data</th>
+                            <th style="padding: 11px 14px; text-align: right; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; border-top-right-radius: 8px;">Valor Bruto</th>
+                        </tr>
+                    `;
+
+                const rodapeTotal = !containsAmostras && notasNoEmail.length > 1
+                    ? `
+                        <tr style="background-color: #eff6ff;">
+                            <td colspan="3" style="padding: 12px 14px; text-align: right; font-weight: 700; color: #1e3a8a; font-size: 12px; text-transform: uppercase;">Total (${notasNoEmail.length} faturas):</td>
+                            <td style="padding: 12px 14px; text-align: right; font-weight: 800; color: #1e3a8a; font-size: 14px;">R$ ${formatMoeda(totalValor)}</td>
+                        </tr>
+                    `
+                    : '';
+
+                const blocoMensagemExtra = emailMensagemExtra.trim()
+                    ? `<div style="margin: 16px 0; padding: 12px 16px; background-color: #f8fafc; border-left: 4px solid #3b82f6; color: #334155; font-size: 13px; border-radius: 4px;">${emailMensagemExtra.replace(/\n/g, '<br/>')}</div>`
+                    : '';
+
+                const temAssinatura = (configEmail.assinaturaNome && configEmail.assinaturaNome.trim() !== '') || (configEmail.assinaturaCargo && configEmail.assinaturaCargo.trim() !== '');
+                const blocoAssinatura = temAssinatura
+                    ? `
+                        ${configEmail.assinaturaNome ? `<p style="margin: 6px 0 0 0; font-size: 14px; font-weight: 700; color: #0f172a;">${configEmail.assinaturaNome}</p>` : ''}
+                        ${configEmail.assinaturaCargo ? `<p style="margin: 2px 0 0 0; font-size: 12px; color: #64748b;">${configEmail.assinaturaCargo}</p>` : ''}
+                    `
+                    : '';
+
+                return `
+                    <div style="font-family: 'Segoe UI', Arial, Helvetica, sans-serif; max-width: 680px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; color: #1e293b;">
+                        <div style="background: linear-gradient(135deg, #1e3a8a 0%, #3730a3 100%); padding: 20px 26px; color: #ffffff;">
+                            <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #bfdbfe; font-weight: 700; margin-bottom: 4px;">Doremus &bull; Gestão Fiscal</div>
+                            <div style="font-size: 18px; font-weight: 700; margin: 0;">${containsAmostras ? 'Classificação de Amostra Técnica' : 'Classificação de Documentos Fiscais'}</div>
+                        </div>
+                        
+                        <div style="padding: 24px 26px; line-height: 1.6; font-size: 14px;">
+                            <p style="margin: 0 0 12px 0; color: #0f172a;">Olá, <strong>${saudacao.toLowerCase()}</strong>!</p>
+                            <p style="margin: 0 0 18px 0; color: #334155;">${fraseAbertura}</p>
                             
-                            ${blocoExtra}
+                            ${blocoMensagemExtra}
 
-                            <!-- Tabela de Notas -->
-                            <div style="border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; margin: 18px 0;">
-                                <table style="border-collapse: collapse; width: 100%; font-size: 13px;">
-                                    <thead>
-                                        <tr style="background: #f1f5f9; color: #334155; border-bottom: 2px solid #cbd5e1;">
-                                            ${cabecalhoTabela}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        ${linhasTabela}
-                                    </tbody>
-                                    ${!containsAmostras ? `
-                                    <tfoot>
-                                        <tr style="background: #eff6ff;">
-                                            <td colspan="3" style="padding:11px 14px; text-align:right; font-weight:700; color:#1e3a8a; font-size:12px; text-transform:uppercase;">Valor Total Selecionado</td>
-                                            <td style="padding:11px 14px; text-align:right; font-weight:800; color:#1e3a8a; font-size:14px;">R$ ${formatMoeda(totalValor)}</td>
-                                        </tr>
-                                    </tfoot>
-                                    ` : ''}
-                                </table>
-                            </div>
+                            <table style="border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 13px; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden;">
+                                <thead>${cabecalhoTabela}</thead>
+                                <tbody>
+                                    ${linhasHtml}
+                                    ${rodapeTotal}
+                                </tbody>
+                            </table>
 
-                            ${blocoAnexos}
+                            ${qtdAnexosAtivos > 0 ? `
+                                <div style="margin-top: 16px; padding: 10px 14px; background-color: #f1f5f9; border-radius: 8px; font-size: 12px; color: #475569;">
+                                    📎 <strong>${qtdAnexosAtivos} ${qtdAnexosAtivos === 1 ? 'arquivo anexado' : 'arquivos anexados'}:</strong> ${anexosEmail.filter(a => a.ativo).map(a => a.nome).join(', ')}
+                                </div>
+                            ` : ''}
 
-                            <!-- Assinatura -->
                             <div style="margin-top: 26px; padding-top: 16px; border-top: 1px solid #e2e8f0;">
-                                <p style="margin:0; font-size:13px; color:#64748b;">Atenciosamente,</p>
-                                ${configEmail.assinaturaNome ? `<p style="margin:4px 0 0 0; font-size:14px; font-weight:700; color:#0f172a;">${configEmail.assinaturaNome}</p>` : ''}
-                                ${configEmail.assinaturaCargo ? `<p style="margin:1px 0 0 0; font-size:12px; color:#64748b;">${configEmail.assinaturaCargo}</p>` : ''}
+                                <p style="margin: 0; font-size: 13px; color: #64748b;">Atenciosamente,</p>
+                                ${blocoAssinatura}
                             </div>
-                        </div>
-
-                        <!-- Rodapé -->
-                        <div style="background:#f8fafc; padding:12px 26px; border-top:1px solid #e2e8f0; text-align:center;">
-                            <p style="margin:0; font-size:11px; color:#94a3b8;">Enviado através do Sistema de Gestão de Notas Fiscais &bull; Doremus</p>
                         </div>
                     </div>
                 `;
-            }, [notasSelecionadas, notas, anexosEmail, incluirObsEmail, emailMensagemExtra, configEmail]);
+            }, [notasNoEmail, incluirObsEmail, emailMensagemExtra, anexosEmail, configEmail]);
 
+            // Copiar HTML Rico para área de transferência
             const copiarEmailHtml = () => {
                 if (!emailHtmlGerado) return;
                 const container = document.createElement('div');
@@ -807,71 +833,95 @@
                 try {
                     document.execCommand('copy');
                     setCopiado(true);
-                    showToast("E-mail formatado copiado com sucesso!", "success");
+                    showToast("Layout do e-mail copiado com formatação!", "success");
                     setTimeout(() => setCopiado(false), 2500);
                 } catch (err) {
-                    showToast("Erro ao copiar automaticamente.", "error");
+                    showToast("Não foi possível copiar automaticamente.", "error");
                 }
 
                 selection.removeAllRanges();
                 document.body.removeChild(container);
             };
 
-            const baixarTodosAnexos = () => {
-                const ativos = anexosEmail.filter(a => a.ativo && a.dataUrl);
+            // Baixar todos os anexos ativos de uma vez
+            const baixarAnexosAtivos = () => {
+                const ativos = anexosEmail.filter(a => a.ativo);
                 if (ativos.length === 0) {
-                    showToast("Nenhum anexo disponível para download.", "info");
+                    showToast("Nenhum anexo marcado para download.", "info");
                     return;
                 }
-                ativos.forEach((anexo, i) => {
-                    setTimeout(() => baixarDataUrl(anexo.dataUrl, anexo.nome), i * 350);
+                ativos.forEach((anexo, idx) => {
+                    setTimeout(() => {
+                        const link = document.createElement('a');
+                        link.href = anexo.dataUrl;
+                        link.download = anexo.nome || `NF_${anexo.numero}.pdf`;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    }, idx * 250);
                 });
                 showToast(`Baixando ${ativos.length} anexo(s)...`, "success");
             };
 
-            const abrirNoClienteEmail = () => {
-                if (emailPara.length === 0) {
-                    showToast("Adicione pelo menos um destinatário em 'Para'.", "error");
-                    return;
-                }
+            // Abrir cliente de e-mail padrão (Outlook / Gmail Web) já com Para, CC, Assunto e corpo copiado
+            const abrirNoClienteDeEmail = () => {
                 copiarEmailHtml();
-                const to = encodeURIComponent(emailPara.join(','));
-                const cc = encodeURIComponent(emailCc.join(','));
-                const subject = encodeURIComponent(emailAssunto);
-                const bodyText = encodeURIComponent(`(O conteúdo HTML formatado foi copiado! Basta colar com Ctrl+V aqui.)\n\nNotas: ${notasSelecionadas.map(id => notas.find(n => n.id === id)?.numero).filter(Boolean).join(', ')}`);
-                window.open(`mailto:${to}?cc=${cc}&subject=${subject}&body=${bodyText}`, '_blank');
-                showToast("Cliente de e-mail aberto! Pressione Ctrl+V para colar a tabela.", "info");
+                if (anexosEmail.filter(a => a.ativo).length > 0) {
+                    baixarAnexosAtivos();
+                }
+                const toStr = emailPara.join(',');
+                const ccStr = emailCc.join(',');
+                const params = new URLSearchParams();
+                if (ccStr) params.append('cc', ccStr);
+                if (emailAssunto) params.append('subject', emailAssunto);
+                params.append('body', 'O layout formatado foi copiado automaticamente! Pressione Ctrl+V aqui e arraste os anexos baixados.');
+                window.open(`mailto:${toStr}?${params.toString()}`, '_blank');
             };
 
+            // Envio Direto pelo Site via Webhook / Google Apps Script (com suporte no-cors para Gmail)
             const enviarEmailDireto = async () => {
                 if (emailPara.length === 0) {
                     showToast("Adicione pelo menos um destinatário em 'Para'.", "error");
                     return;
                 }
 
-                // Se houver um webhook configurado, envia o payload completo (incluindo anexos base64)
                 if (configEmail.webhookUrl && configEmail.webhookUrl.trim().startsWith('http')) {
                     setEnviandoEmail(true);
+                    const url = configEmail.webhookUrl.trim();
+                    const isGoogleScript = url.includes('script.google.com');
+                    const payload = JSON.stringify({
+                        to: emailPara,
+                        cc: emailCc,
+                        subject: emailAssunto,
+                        html: emailHtmlGerado,
+                        attachments: anexosEmail.filter(a => a.ativo).map(a => ({
+                            filename: a.nome,
+                            content: a.dataUrl
+                        }))
+                    });
+
                     try {
-                        const res = await fetch(configEmail.webhookUrl.trim(), {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                                to: emailPara,
-                                cc: emailCc,
-                                subject: emailAssunto,
-                                html: emailHtmlGerado,
-                                attachments: anexosEmail.filter(a => a.ativo).map(a => ({
-                                    filename: a.nome,
-                                    content: a.dataUrl
-                                }))
-                            })
-                        });
-                        if (res.ok) {
-                            showToast("E-mail enviado diretamente com todos os anexos!", "success");
+                        if (isGoogleScript) {
+                            await fetch(url, {
+                                method: 'POST',
+                                mode: 'no-cors',
+                                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                                body: payload
+                            });
+                            showToast("E-mail enviado pelo Gmail com todos os anexos!", "success");
                             setModalEmailAberto(false);
                         } else {
-                            throw new Error('Falha no webhook');
+                            const res = await fetch(url, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: payload
+                            });
+                            if (res.ok) {
+                                showToast("E-mail enviado diretamente com todos os anexos!", "success");
+                                setModalEmailAberto(false);
+                            } else {
+                                throw new Error('Falha no webhook');
+                            }
                         }
                     } catch (err) {
                         showToast("Erro ao enviar pelo Webhook. Verifique a URL nas Configurações.", "error");
@@ -879,47 +929,18 @@
                         setEnviandoEmail(false);
                     }
                 } else {
-                    // Fallback inteligente: copia HTML, avisa para configurar webhook ou usar mailto
                     copiarEmailHtml();
-                    showToast("Configure a URL de Envio (Webhook) na aba Configurações para disparo automático 1-clique.", "info");
+                    showToast("Configure a URL do Gmail/Webhook na aba Configurações para envio direto em 1 clique.", "info");
                 }
-            };
-
-            // Exportar para CSV/Excel
-            const exportarCSV = () => {
-                if (notasFiltradas.length === 0) {
-                    showToast("Nenhuma nota para exportar.", "info");
-                    return;
-                }
-                const cabecalho = ['Numero NF', 'Fornecedor', 'Data Lancamento', 'Valor', 'Status', 'Classificacao', 'Codigo AM', 'Centro de Custo', 'Observacao'];
-                const linhas = notasFiltradas.map(n => [
-                    n.numero || '',
-                    `"${(n.fornecedor || '').replace(/"/g, '""')}"`,
-                    n.dataLancamento || '',
-                    (parseFloat(n.valor) || 0).toFixed(2).replace('.', ','),
-                    getStatusConfig(n.status).label,
-                    n.classificacao || 'padrao',
-                    n.codigosAmostra || '',
-                    n.centroCusto || '',
-                    `"${(n.observacao || '').replace(/"/g, '""')}"`
-                ].join(';'));
-
-                const csvContent = '\uFEFF' + [cabecalho.join(';'), ...linhas].join('\n');
-                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `notas_fiscais_doremus_${new Date().toISOString().split('T')[0]}.csv`;
-                link.click();
-                URL.revokeObjectURL(url);
-                showToast("Planilha CSV exportada com sucesso!", "success");
             };
 
             const notasFiltradas = useMemo(() => {
                 return notas.filter(n => {
-                    const matchBusca = (n.numero && n.numero.toLowerCase().includes(searchTerm.toLowerCase())) || 
-                                       (n.fornecedor && n.fornecedor.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                                       (n.observacao && n.observacao.toLowerCase().includes(searchTerm.toLowerCase()));
+                    const termo = searchTerm.toLowerCase();
+                    const matchBusca = (n.numero && n.numero.toLowerCase().includes(termo)) || 
+                                       (n.fornecedor && n.fornecedor.toLowerCase().includes(termo)) ||
+                                       (n.observacao && n.observacao.toLowerCase().includes(termo)) ||
+                                       (n.codigosAmostra && n.codigosAmostra.toLowerCase().includes(termo));
                     
                     const matchStatus = filtroStatus === 'todos' || n.status === filtroStatus;
                     const matchClass = filtroClassificacao === 'todas' || (n.classificacao || 'padrao') === filtroClassificacao;
@@ -954,27 +975,36 @@
                 const pendentes = notas.filter(n => n.status === 'pendente').length;
                 const amostras = notas.filter(n => n.status === 'aguardando_amostra').length;
                 const pendentesTotal = pendentes + amostras;
+                const pendentesSemJustificativa = notas.filter(n => n.status !== 'lancada' && (!n.observacao || n.observacao.trim() === '')).length;
                 const pendentesComJustificativa = notas.filter(n => n.status !== 'lancada' && n.observacao && n.observacao.trim() !== '').length;
-                const semJustificativa = notas.filter(n => n.status !== 'lancada' && (!n.observacao || n.observacao.trim() === '')).length;
-                return { totalGeral, lancadas, pendentes, amostras, pendentesTotal, pendentesComJustificativa, semJustificativa };
+                return { totalGeral, lancadas, pendentes, amostras, pendentesTotal, pendentesComJustificativa, pendentesSemJustificativa };
             }, [notas]);
+
+            const sugestoesEmails = useMemo(() => {
+                const todos = [
+                    ...(configEmail.contatosFrequentes || []),
+                    ...(configEmail.paraPadrao || []),
+                    ...(configEmail.ccPadrao || [])
+                ];
+                return [...new Set(todos)];
+            }, [configEmail]);
 
             return (
                 <div className="flex h-screen bg-[#f8fafc] overflow-hidden text-slate-800">
                     
                     {/* NOTIFICAÇÃO TOAST FLUTUANTE */}
                     {toast && (
-                        <div className="fixed bottom-6 right-6 z-[220] animate-scale-in flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border bg-slate-900 text-white border-slate-700 text-sm font-medium max-w-md">
+                        <div className="fixed bottom-6 right-6 z-[220] animate-scale-in flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border bg-slate-900 text-white border-slate-700 text-sm font-medium max-w-md">
                             {toast.tipo === 'success' && <CheckCircle2 size={18} className="text-emerald-400 shrink-0"/>}
                             {toast.tipo === 'error' && <AlertCircle size={18} className="text-rose-400 shrink-0"/>}
-                            {toast.tipo === 'info' && <Info size={18} className="text-blue-400 shrink-0"/>}
+                            {toast.tipo === 'info' && <ShieldCheck size={18} className="text-blue-400 shrink-0"/>}
                             <span>{toast.mensagem}</span>
                         </div>
                     )}
 
                     {/* MODAL DE DELEÇÃO */}
                     {notaParaDeletar && (
-                        <div className="fixed inset-0 z-[160] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
+                        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
                             <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden border border-slate-200 animate-scale-in">
                                 <div className="p-6 text-center space-y-4">
                                     <div className="w-14 h-14 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center mx-auto border border-rose-100 shadow-sm">
@@ -999,7 +1029,7 @@
 
                     {/* MODAL DE OBSERVAÇÃO / JUSTIFICATIVA */}
                     {modalObservacao && (
-                        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
+                        <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
                             <form onSubmit={salvarObservacaoRapida} className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-200 animate-scale-in">
                                 <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
                                     <h3 className="font-bold text-slate-800 flex items-center gap-2 text-sm">
@@ -1017,6 +1047,7 @@
                                             Descreva o motivo pelo qual a nota ainda não foi lançada.
                                         </p>
                                     </div>
+
                                     <div>
                                         <label className="label-premium">Motivo / Pendência Técnica</label>
                                         <textarea
@@ -1025,10 +1056,11 @@
                                             required
                                             value={modalObservacao.textoObs || ''}
                                             onChange={e => setModalObservacao({ ...modalObservacao, textoObs: e.target.value })}
-                                            placeholder="Ex: Aguardando aprovação de frete; Divergência de alíquota..."
+                                            placeholder="Ex: Aguardando aprovação de frete; Divergência de impostos; Aguardando mercadoria física..."
                                             className="input-premium resize-none text-xs leading-relaxed"
                                         />
                                     </div>
+
                                     <div className="flex flex-wrap gap-1.5 pt-1">
                                         <span className="text-[11px] font-bold text-slate-400 block w-full mb-0.5">Sugestões rápidas:</span>
                                         {[
@@ -1049,23 +1081,27 @@
                                     </div>
                                 </div>
                                 <div className="p-4 bg-slate-50 border-t border-slate-100 flex gap-2.5 justify-end">
-                                    <button type="button" onClick={() => setModalObservacao({ ...modalObservacao, textoObs: '' })} className="px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors mr-auto">
+                                    <button 
+                                        type="button" 
+                                        onClick={() => setModalObservacao({ ...modalObservacao, textoObs: '' })} 
+                                        className="px-3.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition-colors mr-auto"
+                                    >
                                         Limpar
                                     </button>
                                     <button type="button" onClick={() => setModalObservacao(null)} className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 bg-slate-100 rounded-xl transition-colors">
                                         Cancelar
                                     </button>
                                     <button type="submit" className="px-4 py-2 text-xs font-semibold bg-amber-600 text-white rounded-xl hover:bg-amber-700 shadow-sm transition-colors flex items-center gap-1.5">
-                                        <Save size={14}/> Salvar
+                                        <Save size={14}/> Salvar Justificativa
                                     </button>
                                 </div>
                             </form>
                         </div>
                     )}
 
-                    {/* MODAL CÓDIGO DA AMOSTRA */}
+                    {/* MODAL CÓDIGO DA AMOSTRA & CENTRO DE CUSTO */}
                     {modalAmostra && (
-                        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
+                        <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
                             <form onSubmit={salvarDetalhesAmostra} className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden border border-slate-200 animate-scale-in">
                                 <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
                                     <h3 className="font-bold text-slate-800 flex items-center gap-2 text-sm">
@@ -1082,11 +1118,23 @@
                                     <div className="space-y-3.5">
                                         <div>
                                             <label className="label-premium"><Tag size={13}/> Código(s) AM</label>
-                                            <input required autoFocus className="input-premium border-purple-200 focus:border-purple-500" placeholder="Ex: AM123, AM456" value={modalAmostra.tempCode} onChange={e => setModalAmostra({...modalAmostra, tempCode: e.target.value})} />
+                                            <input 
+                                                required 
+                                                autoFocus 
+                                                className="input-premium border-purple-200 focus:border-purple-500" 
+                                                placeholder="Ex: AM123, AM456" 
+                                                value={modalAmostra.tempCode} 
+                                                onChange={e => setModalAmostra({...modalAmostra, tempCode: e.target.value})} 
+                                            />
                                         </div>
                                         <div>
                                             <label className="label-premium"><Building2 size={13}/> Centro de Custo</label>
-                                            <input className="input-premium border-purple-200 focus:border-purple-500" placeholder="Ex: 2232, Laboratório, Qualidade" value={modalAmostra.tempCentroCusto} onChange={e => setModalAmostra({...modalAmostra, tempCentroCusto: e.target.value})} />
+                                            <input 
+                                                className="input-premium border-purple-200 focus:border-purple-500" 
+                                                placeholder="Ex: 2232, Laboratório, Qualidade" 
+                                                value={modalAmostra.tempCentroCusto} 
+                                                onChange={e => setModalAmostra({...modalAmostra, tempCentroCusto: e.target.value})} 
+                                            />
                                         </div>
                                     </div>
                                 </div>
@@ -1095,132 +1143,139 @@
                                         Fechar
                                     </button>
                                     <button type="submit" className="px-4 py-2 text-xs font-semibold bg-purple-600 text-white rounded-xl hover:bg-purple-700 shadow-sm transition-colors flex items-center gap-1.5">
-                                        <Save size={14}/> Salvar
+                                        <Save size={14}/> Salvar Dados
                                     </button>
                                 </div>
                             </form>
                         </div>
                     )}
 
-                    {/* NOVO MODAL PREMIUM DE ENVIO DE E-MAIL */}
+                    {/* NOVO MODAL COMPOSITOR DE E-MAIL COM PREVIEW AO VIVO, ANEXOS E DESTINATÁRIOS */}
                     {modalEmailAberto && (
-                        <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-2 sm:p-5 animate-fade-in">
+                        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-5 animate-fade-in">
                             <div className="bg-white rounded-2xl w-full max-w-6xl shadow-2xl overflow-hidden border border-slate-200 animate-scale-in flex flex-col max-h-[94vh]">
-                                {/* Topo do Modal */}
-                                <div className="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50 shrink-0">
+                                
+                                {/* Cabeçalho do Compositor */}
+                                <div className="px-6 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
                                     <div className="flex items-center gap-3">
-                                        <div className="p-2.5 bg-gradient-to-tr from-indigo-600 to-blue-600 text-white rounded-xl shadow-sm">
-                                            <Mail size={19}/>
+                                        <div className="p-2.5 bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-xl shadow-sm">
+                                            <Mail size={18}/>
                                         </div>
                                         <div>
-                                            <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
-                                                Central de Envio de E-mail
-                                                <span className="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">
-                                                    {notasSelecionadas.length} {notasSelecionadas.length === 1 ? 'Nota' : 'Notas'}
+                                            <h3 className="font-extrabold text-slate-800 text-sm sm:text-base flex items-center gap-2">
+                                                Central de Envio de E-mail Fiscal
+                                                <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+                                                    {notasNoEmail.length === 1 ? '1 Nota' : `${notasNoEmail.length} Notas`}
                                                 </span>
                                             </h3>
-                                            <p className="text-xs text-slate-500">Adicione destinatários, gerencie os anexos e veja a prévia em tempo real.</p>
+                                            <p className="text-[11px] text-slate-500">Adicione destinatários, confira os anexos vinculados e visualize como ficará o e-mail antes de enviar.</p>
                                         </div>
                                     </div>
-                                    <button type="button" onClick={() => setModalEmailAberto(false)} className="p-1.5 hover:bg-slate-200 rounded-xl text-slate-500 transition-colors">
+                                    <button type="button" onClick={() => setModalEmailAberto(false)} className="p-1.5 hover:bg-slate-200 rounded-lg text-slate-500 transition-colors">
                                         <X size={20}/>
                                     </button>
                                 </div>
 
-                                {/* Corpo Dividido: Formulário (Esquerda) + Preview (Direita) */}
-                                <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+                                {/* Corpo Dividido: Configuração à Esquerda | Preview Visual à Direita */}
+                                <div className="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
                                     
-                                    {/* Coluna de Configuração do Envio */}
-                                    <div className="lg:col-span-5 p-5 overflow-y-auto border-b lg:border-b-0 lg:border-r border-slate-200 bg-white space-y-4">
-                                        <EmailChipsInput
-                                            label="Para (Destinatários)"
-                                            emails={emailPara}
-                                            onChange={setEmailPara}
-                                            placeholder="Digite um e-mail e pressione Enter..."
-                                            sugestoes={configEmail.contatosFrequentes || []}
+                                    {/* Coluna Esquerda: Destinatários, Assunto e Anexos */}
+                                    <div className="lg:col-span-5 p-5 space-y-4 bg-white overflow-y-auto">
+                                        <EmailChipsInput 
+                                            label="Para (Destinatários Principais)" 
+                                            emails={emailPara} 
+                                            setEmails={setEmailPara} 
+                                            placeholder="Digite o e-mail e aperte Enter..."
+                                            suggestions={sugestoesEmails}
                                         />
 
-                                        <EmailChipsInput
-                                            label="Cópia (CC)"
-                                            emails={emailCc}
-                                            onChange={setEmailCc}
+                                        <EmailChipsInput 
+                                            label="CC (Pessoas em Cópia)" 
+                                            emails={emailCc} 
+                                            setEmails={setEmailCc} 
                                             placeholder="Adicionar pessoas em cópia..."
-                                            sugestoes={configEmail.contatosFrequentes || []}
+                                            suggestions={sugestoesEmails}
                                         />
 
                                         <div>
-                                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1 block">Assunto</label>
-                                            <input
+                                            <label className="label-premium">Assunto do E-mail</label>
+                                            <input 
                                                 type="text"
                                                 value={emailAssunto}
                                                 onChange={e => setEmailAssunto(e.target.value)}
-                                                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+                                                className="input-premium text-xs font-semibold"
                                             />
                                         </div>
 
                                         <div>
-                                            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1 block">Recado / Mensagem Adicional (Opcional)</label>
+                                            <label className="label-premium">Mensagem Complementar (Opcional)</label>
                                             <textarea
                                                 rows="2"
                                                 value={emailMensagemExtra}
                                                 onChange={e => setEmailMensagemExtra(e.target.value)}
-                                                placeholder="Ex: Favor priorizar o lançamento desta nota para fechamento mensal."
-                                                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-blue-500 resize-none"
+                                                placeholder="Ex: Favor priorizar o lançamento desta nota devido ao vencimento..."
+                                                className="input-premium text-xs resize-none"
                                             />
                                         </div>
 
-                                        <label className="flex items-center gap-2 cursor-pointer select-none bg-amber-50/80 text-amber-900 px-3 py-2 rounded-xl border border-amber-200/80 text-xs font-semibold">
-                                            <input
-                                                type="checkbox"
-                                                checked={incluirObsEmail}
-                                                onChange={e => setIncluirObsEmail(e.target.checked)}
-                                                className="w-3.5 h-3.5 text-amber-600 rounded"
+                                        <label className="flex items-center gap-2.5 cursor-pointer select-none bg-amber-50/80 text-amber-900 px-3.5 py-2.5 rounded-xl border border-amber-200/80 text-xs font-semibold">
+                                            <input 
+                                                type="checkbox" 
+                                                checked={incluirObsEmail} 
+                                                onChange={e => setIncluirObsEmail(e.target.checked)} 
+                                                className="w-4 h-4 text-amber-600 rounded"
                                             />
-                                            Incluir justificativas/motivos na tabela
+                                            Incluir justificativas/observações das notas na tabela
                                         </label>
 
-                                        {/* Seção de Anexos */}
-                                        <div className="pt-2 border-t border-slate-100">
-                                            <div className="flex items-center justify-between mb-2">
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                                                    <Paperclip size={13}/> Anexos ({anexosEmail.filter(a => a.ativo).length})
-                                                </span>
-                                                <div className="flex items-center gap-2">
-                                                    <button type="button" onClick={baixarTodosAnexos} className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1">
+                                        {/* Lista de Anexos Vinculados */}
+                                        <div className="space-y-2 pt-1">
+                                            <div className="flex items-center justify-between">
+                                                <label className="label-premium mb-0"><Paperclip size={13}/> Anexos Automáticos ({anexosEmail.filter(a => a.ativo).length})</label>
+                                                {anexosEmail.length > 0 && (
+                                                    <button type="button" onClick={baixarAnexosAtivos} className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-1">
                                                         <Download size={12}/> Baixar Todos
                                                     </button>
-                                                    <label className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer flex items-center gap-1">
-                                                        <Plus size={12}/> Anexo Extra
-                                                        <input type="file" className="hidden" onChange={adicionarAnexoExtra} />
-                                                    </label>
-                                                </div>
+                                                )}
                                             </div>
 
-                                            {carregandoAnexos ? (
-                                                <div className="p-4 text-center text-xs text-slate-500 flex items-center justify-center gap-2 bg-slate-50 rounded-xl border border-slate-200">
-                                                    <RefreshCw size={14} className="animate-spin text-blue-600"/> Buscando PDFs/XMLs anexados...
+                                            {carregandoAnexosEmail ? (
+                                                <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-2.5 text-xs text-slate-500">
+                                                    <RefreshCw size={15} className="animate-spin text-blue-600"/> Carregando PDFs/XMLs das notas...
                                                 </div>
                                             ) : anexosEmail.length === 0 ? (
-                                                <div className="p-3 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                                                    Nenhum arquivo anexado às notas selecionadas.
+                                                <div className="p-3.5 rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-400 text-center">
+                                                    Nenhum arquivo PDF/XML salvo nestas notas.
                                                 </div>
                                             ) : (
                                                 <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                                                    {anexosEmail.map(anexo => (
-                                                        <div key={anexo.id} className={`flex items-center justify-between p-2 rounded-xl border text-xs transition-all ${anexo.ativo ? 'bg-slate-50 border-slate-200 text-slate-800' : 'bg-slate-50/40 border-slate-100 text-slate-400 line-through'}`}>
-                                                            <label className="flex items-center gap-2 cursor-pointer overflow-hidden flex-1">
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={anexo.ativo}
-                                                                    onChange={() => setAnexosEmail(prev => prev.map(a => a.id === anexo.id ? { ...a, ativo: !a.ativo } : a))}
-                                                                    className="w-3.5 h-3.5 rounded text-indigo-600"
+                                                    {anexosEmail.map((anexo, i) => (
+                                                        <div key={i} className={`flex items-center justify-between p-2.5 rounded-xl border text-xs transition-colors ${anexo.ativo ? 'bg-blue-50/50 border-blue-200 text-slate-800' : 'bg-slate-50 border-slate-200 text-slate-400 opacity-60'}`}>
+                                                            <label className="flex items-center gap-2.5 cursor-pointer truncate flex-1">
+                                                                <input 
+                                                                    type="checkbox" 
+                                                                    checked={anexo.ativo} 
+                                                                    onChange={() => {
+                                                                        const copia = [...anexosEmail];
+                                                                        copia[i].ativo = !copia[i].ativo;
+                                                                        setAnexosEmail(copia);
+                                                                    }}
+                                                                    className="rounded text-blue-600"
                                                                 />
-                                                                <FileText size={14} className="text-indigo-500 shrink-0"/>
-                                                                <span className="truncate font-medium" title={anexo.nome}>{anexo.nome}</span>
+                                                                <FileText size={15} className="text-blue-600 shrink-0"/>
+                                                                <div className="truncate">
+                                                                    <span className="font-bold block truncate">{anexo.nome}</span>
+                                                                    <span className="text-[10px] text-slate-500">Ref: NF #{anexo.numero}</span>
+                                                                </div>
                                                             </label>
-                                                            <button type="button" onClick={() => baixarDataUrl(anexo.dataUrl, anexo.nome)} className="p-1 hover:bg-slate-200 rounded-lg text-slate-500" title="Baixar arquivo">
-                                                                <Download size={13}/>
-                                                            </button>
+                                                            <a 
+                                                                href={anexo.dataUrl} 
+                                                                download={anexo.nome} 
+                                                                className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-white rounded-lg transition-colors"
+                                                                title="Baixar arquivo"
+                                                            >
+                                                                <Download size={14}/>
+                                                            </a>
                                                         </div>
                                                     ))}
                                                 </div>
@@ -1228,40 +1283,84 @@
                                         </div>
                                     </div>
 
-                                    {/* Coluna de Preview Visual em Tempo Real */}
-                                    <div className="lg:col-span-7 p-5 overflow-y-auto bg-slate-100/80">
+                                    {/* Coluna Direita: Preview em Tempo Real */}
+                                    <div className="lg:col-span-7 p-5 bg-slate-100/80 flex flex-col overflow-y-auto">
                                         <div className="flex items-center justify-between mb-3">
-                                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                                                <Sparkles size={13} className="text-indigo-600"/> Prévia do E-mail (Como o destinatário verá)
+                                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                                <Sparkles size={13} className="text-indigo-600"/> Pré-visualização ao Vivo do E-mail
                                             </span>
-                                            <span className="text-[10px] font-semibold bg-white px-2.5 py-0.5 rounded-full border border-slate-200 text-slate-500">
-                                                Layout Responsivo
-                                            </span>
+                                            <button 
+                                                type="button" 
+                                                onClick={copiarEmailHtml}
+                                                className="text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm flex items-center gap-1.5 transition-all"
+                                            >
+                                                {copiado ? <Check size={13} className="text-emerald-600"/> : <Copy size={13}/>}
+                                                {copiado ? 'Layout Copiado!' : 'Copiar Corpo Formatado'}
+                                            </button>
                                         </div>
-                                        <div dangerouslySetInnerHTML={{ __html: emailHtmlGerado }} />
+
+                                        {/* Simulação da Janela de E-mail */}
+                                        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-6 flex-1 overflow-x-auto">
+                                            <div className="mb-4 pb-3 border-b border-slate-100 space-y-1 text-xs">
+                                                <div className="flex gap-2">
+                                                    <span className="font-bold text-slate-400 w-14">Para:</span>
+                                                    <span className="text-slate-700 font-medium">{emailPara.length > 0 ? emailPara.join(', ') : <em className="text-slate-400">Nenhum destinatário adicionado</em>}</span>
+                                                </div>
+                                                {emailCc.length > 0 && (
+                                                    <div className="flex gap-2">
+                                                        <span className="font-bold text-slate-400 w-14">CC:</span>
+                                                        <span className="text-slate-600">{emailCc.join(', ')}</span>
+                                                    </div>
+                                                )}
+                                                <div className="flex gap-2">
+                                                    <span className="font-bold text-slate-400 w-14">Assunto:</span>
+                                                    <span className="text-slate-900 font-bold">{emailAssunto}</span>
+                                                </div>
+                                            </div>
+
+                                            <div dangerouslySetInnerHTML={{ __html: emailHtmlGerado }} />
+                                        </div>
                                     </div>
                                 </div>
 
-                                {/* Rodapé de Ações */}
-                                <div className="px-6 py-3.5 bg-white border-t border-slate-200 flex flex-wrap gap-2.5 items-center justify-between shrink-0">
-                                    <div className="text-[11px] text-slate-500 hidden sm:flex items-center gap-1.5">
-                                        <ShieldCheck size={14} className="text-emerald-600"/>
-                                        {configEmail.webhookUrl ? 'Webhook de envio direto configurado' : 'Dica: Configure um Webhook em Configurações para envio automático'}
+                                {/* Rodapé com Opções de Disparo */}
+                                <div className="px-6 py-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                                    <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                                        {configEmail.webhookUrl ? (
+                                            <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full font-bold flex items-center gap-1">
+                                                <CheckCircle2 size={12}/> Envio Direto Gmail Ativo
+                                            </span>
+                                        ) : (
+                                            <span>Dica: Configure a URL do Gmail em <strong>Configurações</strong> para disparo direto 1-clique com anexos.</span>
+                                        )}
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-2 ml-auto">
-                                        <button type="button" onClick={copiarEmailHtml} className={`px-3.5 py-2 text-xs font-bold rounded-xl border transition-all flex items-center gap-1.5 ${copiado ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
-                                            {copiado ? <Check size={14}/> : <Copy size={14}/>}
-                                            {copiado ? 'Copiado!' : 'Copiar HTML'}
+                                    <div className="flex flex-wrap items-center gap-2.5 ml-auto">
+                                        <button 
+                                            type="button" 
+                                            onClick={() => setModalEmailAberto(false)} 
+                                            className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+                                        >
+                                            Cancelar
                                         </button>
 
-                                        <button type="button" onClick={abrirNoClienteEmail} className="px-3.5 py-2 text-xs font-bold bg-slate-800 text-white rounded-xl hover:bg-slate-900 transition-all flex items-center gap-1.5">
-                                            <ExternalLink size={14}/> Abrir no Outlook / Gmail
+                                        <button 
+                                            type="button" 
+                                            onClick={abrirNoClienteDeEmail}
+                                            className="px-4 py-2.5 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl transition-all flex items-center gap-1.5"
+                                            title="Copia o layout, baixa os anexos e abre seu app de e-mail"
+                                        >
+                                            <ExternalLink size={14}/> Abrir no App de E-mail
                                         </button>
 
-                                        <button type="button" disabled={enviandoEmail} onClick={enviarEmailDireto} className="px-5 py-2 text-xs font-bold bg-gradient-to-r from-indigo-600 to-blue-600 text-white rounded-xl hover:from-indigo-700 hover:to-blue-700 shadow-md transition-all flex items-center gap-1.5 disabled:opacity-60">
+                                        <button 
+                                            type="button" 
+                                            disabled={enviandoEmail}
+                                            onClick={enviarEmailDireto}
+                                            className="px-5 py-2.5 text-xs font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 rounded-xl shadow-md shadow-blue-500/20 transition-all flex items-center gap-2 disabled:opacity-50"
+                                        >
                                             {enviandoEmail ? <RefreshCw size={14} className="animate-spin"/> : <Send size={14}/>}
-                                            {enviandoEmail ? 'Enviando...' : 'Enviar E-mail Agora'}
+                                            {configEmail.webhookUrl ? 'Enviar E-mail Agora' : 'Copiar E-mail Pronto'}
                                         </button>
                                     </div>
                                 </div>
@@ -1271,7 +1370,7 @@
 
                     {/* MODAL DE EDIÇÃO COMPLETA */}
                     {editingNota && (
-                        <div className="fixed inset-0 z-[145] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
+                        <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 animate-fade-in">
                             <form onSubmit={salvarEdicao} className="glass-panel rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden border border-slate-200 animate-scale-in">
                                 <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-white/70">
                                     <h3 className="font-bold text-slate-800 flex items-center gap-2 text-base">
@@ -1306,11 +1405,12 @@
                                                     className="input-premium cursor-pointer appearance-none pr-8 font-semibold" 
                                                     value={editingNota.status} 
                                                     onChange={e => {
-                                                        const novoStatus = e.target.value;
+                                                        const novoSt = e.target.value;
                                                         setEditingNota({
                                                             ...editingNota, 
-                                                            status: novoStatus,
-                                                            ...(novoStatus !== 'aguardando_amostra' ? { codigosAmostra: '', centroCusto: '' } : {})
+                                                            status: novoSt,
+                                                            codigosAmostra: novoSt === 'aguardando_amostra' ? (editingNota.codigosAmostra || 'AM') : '',
+                                                            centroCusto: novoSt === 'aguardando_amostra' ? (editingNota.centroCusto || '') : ''
                                                         });
                                                     }}
                                                 >
@@ -1323,14 +1423,14 @@
                                         </div>
 
                                         {editingNota.status !== 'aguardando_amostra' && editingNota.codigosAmostra && (
-                                            <div className="sm:col-span-2 bg-rose-50 p-3 rounded-xl border border-rose-200 flex items-center justify-between">
-                                                <span className="text-xs text-rose-800 font-medium">
-                                                    Código de amostra antigo detectado: <strong>{editingNota.codigosAmostra}</strong>
+                                            <div className="sm:col-span-2 bg-rose-50 border border-rose-200 p-3 rounded-xl flex items-center justify-between text-xs">
+                                                <span className="text-rose-800 font-medium">
+                                                    Esta nota possuía o código <strong>{editingNota.codigosAmostra}</strong> vinculado.
                                                 </span>
                                                 <button 
                                                     type="button" 
-                                                    onClick={() => setEditingNota({...editingNota, codigosAmostra: '', centroCusto: ''})} 
-                                                    className="text-xs bg-rose-600 text-white px-3 py-1 rounded-lg font-bold hover:bg-rose-700"
+                                                    onClick={() => setEditingNota({...editingNota, codigosAmostra: '', centroCusto: ''})}
+                                                    className="px-2.5 py-1 bg-rose-600 text-white font-bold rounded-lg hover:bg-rose-700"
                                                 >
                                                     Remover AM
                                                 </button>
@@ -1380,7 +1480,7 @@
 
                     {/* MODAL DE VISUALIZAÇÃO PDF */}
                     {previewNota && (
-                        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 sm:p-6 animate-fade-in">
+                        <div className="fixed inset-0 z-[140] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 sm:p-6 animate-fade-in">
                             <div className="bg-white rounded-2xl w-full max-w-5xl h-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden border border-slate-200 animate-scale-in">
                                 <div className="flex justify-between items-center px-6 py-3.5 border-b border-slate-100 bg-slate-50">
                                     <div className="flex items-center gap-3">
@@ -1390,7 +1490,18 @@
                                             <p className="text-[11px] text-slate-500 font-medium">Lançamento: {formatData(previewNota.dataLancamento)} &bull; Doc Nº {previewNota.numero}</p>
                                         </div>
                                     </div>
-                                    <button onClick={() => setPreviewNota(null)} className="p-1.5 hover:bg-slate-200 text-slate-500 rounded-lg transition-colors"><X size={20}/></button>
+                                    <div className="flex items-center gap-2">
+                                        {!previewNota.carregandoAnexo && previewNota.arquivoDataUrl && (
+                                            <a 
+                                                href={previewNota.arquivoDataUrl} 
+                                                download={previewNota.arquivoNome || `NF_${previewNota.numero}.pdf`}
+                                                className="px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors"
+                                            >
+                                                <Download size={14}/> Baixar
+                                            </a>
+                                        )}
+                                        <button onClick={() => setPreviewNota(null)} className="p-1.5 hover:bg-slate-200 text-slate-500 rounded-lg transition-colors"><X size={20}/></button>
+                                    </div>
                                 </div>
                                 <div className="flex-1 bg-slate-100 p-3 sm:p-4 overflow-hidden flex items-center justify-center">
                                     {previewNota.carregandoAnexo ? (
@@ -1406,7 +1517,7 @@
                         </div>
                     )}
 
-                    {/* MENU LATERAL (SIDEBAR) */}
+                    {/* SIDEBAR LATERAL */}
                     <aside className={`bg-white border-r border-slate-200 flex flex-col transition-all duration-300 ${isSidebarOpen ? 'w-64' : 'w-0 -translate-x-full md:translate-x-0 md:w-20'} z-50 overflow-hidden shrink-0 shadow-sm`}>
                         <div className="h-16 flex items-center gap-3 px-5 border-b border-slate-100 shrink-0">
                             <div className="w-9 h-9 bg-gradient-to-tr from-blue-700 to-indigo-600 rounded-xl flex items-center justify-center text-white shrink-0 shadow-md shadow-blue-500/20">
@@ -1428,7 +1539,7 @@
                             <SidebarItem active={activeTab === 'historico'} onClick={() => setActiveTab('historico')} icon={<List size={18}/>} label="Base de Dados" expanded={isSidebarOpen} badge={metricas.pendentesTotal} />
 
                             <div className={`px-3 mt-6 mb-2 text-[10px] uppercase tracking-wider font-extrabold text-slate-400 ${!isSidebarOpen && 'hidden'}`}>Sistema</div>
-                            <SidebarItem active={activeTab === 'config'} onClick={() => setActiveTab('config')} icon={<Settings size={18}/>} label="Configurações" expanded={isSidebarOpen} />
+                            <SidebarItem active={activeTab === 'configuracoes'} onClick={() => setActiveTab('configuracoes')} icon={<Settings size={18}/>} label="Configurações" expanded={isSidebarOpen} />
                         </nav>
 
                         <div className="p-3 border-t border-slate-100 bg-slate-50/60 mt-auto">
@@ -1437,9 +1548,9 @@
                                     <User size={15} />
                                 </div>
                                 <div className={`flex flex-col overflow-hidden text-xs ${!isSidebarOpen && 'hidden'}`}>
-                                    <span className="font-bold text-slate-800 truncate">Operador Fiscal</span>
+                                    <span className="font-bold text-slate-800 truncate">{configEmail.assinaturaNome || 'Operador Fiscal'}</span>
                                     <span className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Sistema Ativo
+                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Sincronizado
                                     </span>
                                 </div>
                             </div>
@@ -1458,13 +1569,19 @@
                                     <span>Notas Fiscais</span>
                                     <ChevronRight size={13} className="text-slate-300"/>
                                     <span className="text-slate-800 font-bold capitalize">
-                                        {activeTab === 'historico' ? 'Base de Dados' : activeTab === 'lancar' ? 'Novo Registro' : activeTab === 'lote' ? 'Importação em Lote' : activeTab === 'config' ? 'Configurações' : 'Dashboard'}
+                                        {activeTab === 'historico' ? 'Base de Dados' : activeTab === 'lancar' ? 'Novo Registro' : activeTab === 'lote' ? 'Importação em Lote' : activeTab === 'configuracoes' ? 'Configurações de E-mail' : 'Dashboard'}
                                     </span>
                                 </div>
                             </div>
                             
                             <div className="flex items-center gap-2.5">
-                                <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${carregando ? 'bg-blue-50 border-blue-200 text-blue-600' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>
+                                <button 
+                                    onClick={() => setActiveTab('lancar')}
+                                    className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all"
+                                >
+                                    <Plus size={14}/> Nova Nota
+                                </button>
+                                <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border ${carregando ? 'bg-blue-50 border-blue-200 text-blue-600' : 'bg-emerald-50 border-emerald-200 text-emerald-700'}`}>
                                     {carregando ? <RefreshCw size={12} className="animate-spin"/> : <Cloud size={12}/>}
                                     <span className="hidden sm:inline">{carregando ? 'Sincronizando...' : 'Online'}</span>
                                 </div>
@@ -1478,48 +1595,85 @@
                                 {activeTab === 'dashboard' && (
                                     <div className="space-y-6 animate-fade-in">
                                         <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-900 rounded-2xl p-7 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row justify-between items-center gap-6">
-                                            <div className="relative z-10 space-y-1 text-center md:text-left">
+                                            <div className="relative z-10 space-y-1.5 text-center md:text-left">
                                                 <span className="bg-white/10 px-3 py-0.5 rounded-full text-xs font-bold text-blue-200 uppercase tracking-widest border border-white/10 inline-block mb-1">
-                                                    Controle de Fluxo
+                                                    Controle de Fluxo Doremus
                                                 </span>
                                                 <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Painel Gerencial de Faturas</h2>
                                                 <p className="text-blue-100/80 text-xs sm:text-sm font-normal max-w-xl">
-                                                    Monitore lançamentos, classifique amostras e registre justificativas de pendências com sincronização em tempo real.
+                                                    Monitore lançamentos, envie e-mails formatados com anexos em um clique e acompanhe pendências em tempo real.
                                                 </p>
                                             </div>
                                             
-                                            <div className="bg-white/10 p-5 rounded-2xl backdrop-blur-md border border-white/20 text-center min-w-[220px] relative z-10 shadow-sm">
-                                                <p className="text-blue-200 text-[11px] font-bold uppercase tracking-wider mb-0.5">Total Financeiro</p>
+                                            <div className="bg-white/10 p-5 rounded-2xl backdrop-blur-md border border-white/20 text-center min-w-[230px] relative z-10 shadow-sm">
+                                                <p className="text-blue-200 text-[11px] font-bold uppercase tracking-wider mb-0.5">Volume Total Registrado</p>
                                                 <p className="text-2xl sm:text-3xl font-extrabold tracking-tight font-mono-numbers">
                                                     R$ {formatMoeda(metricas.totalGeral)}
                                                 </p>
                                             </div>
                                         </div>
 
+                                        {metricas.pendentesSemJustificativa > 0 && (
+                                            <div className="bg-amber-50 border border-amber-200/90 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="p-2.5 bg-amber-100 text-amber-700 rounded-xl">
+                                                        <AlertTriangle size={20}/>
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="text-xs sm:text-sm font-extrabold text-amber-900">
+                                                            Atenção: {metricas.pendentesSemJustificativa} {metricas.pendentesSemJustificativa === 1 ? 'nota pendente está' : 'notas pendentes estão'} sem justificativa
+                                                        </h4>
+                                                        <p className="text-xs text-amber-700">Adicione o motivo de pendência para manter o histórico fiscal organizado.</p>
+                                                    </div>
+                                                </div>
+                                                <button 
+                                                    onClick={() => {
+                                                        setFiltroStatus('pendente');
+                                                        setFiltroJustificativa('sem_obs');
+                                                        setActiveTab('historico');
+                                                    }}
+                                                    className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl transition-colors shrink-0"
+                                                >
+                                                    Revisar Agora
+                                                </button>
+                                            </div>
+                                        )}
+
                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                                             <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-soft flex items-center gap-4">
-                                                <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100"><CheckCircle2 size={22}/></div>
+                                                <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
+                                                    <CheckCircle2 size={22}/>
+                                                </div>
                                                 <div>
                                                     <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Notas Lançadas</p>
                                                     <p className="text-2xl font-black text-slate-800 font-mono-numbers">{metricas.lancadas}</p>
                                                 </div>
                                             </div>
+
                                             <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-soft flex items-center gap-4">
-                                                <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100"><Clock size={22}/></div>
+                                                <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 border border-amber-100">
+                                                    <Clock size={22}/>
+                                                </div>
                                                 <div>
                                                     <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Pendentes</p>
                                                     <p className="text-2xl font-black text-slate-800 font-mono-numbers">{metricas.pendentes}</p>
                                                 </div>
                                             </div>
+
                                             <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-soft flex items-center gap-4">
-                                                <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-100"><Package size={22}/></div>
+                                                <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-100">
+                                                    <Package size={22}/>
+                                                </div>
                                                 <div>
                                                     <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Aguard. Amostras</p>
                                                     <p className="text-2xl font-black text-slate-800 font-mono-numbers">{metricas.amostras}</p>
                                                 </div>
                                             </div>
+
                                             <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-soft flex items-center gap-4">
-                                                <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100"><MessageSquare size={22}/></div>
+                                                <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
+                                                    <MessageSquare size={22}/>
+                                                </div>
                                                 <div>
                                                     <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Justificadas</p>
                                                     <p className="text-2xl font-black text-slate-800 font-mono-numbers">{metricas.pendentesComJustificativa}</p>
@@ -1532,7 +1686,7 @@
                                                 <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
                                                     <div>
                                                         <h3 className="font-bold text-slate-800 text-sm">Últimos Documentos Registrados</h3>
-                                                        <p className="text-[11px] text-slate-400">Atividade recente de cadastro</p>
+                                                        <p className="text-[11px] text-slate-400">Clique no ícone de e-mail para enviar diretamente</p>
                                                     </div>
                                                     <button onClick={() => setActiveTab('historico')} className="text-xs text-blue-600 font-bold hover:text-blue-800 flex items-center gap-1 bg-blue-50 px-3 py-1.5 rounded-lg transition-colors">
                                                         Ver Todos <ArrowRight size={13}/>
@@ -1542,25 +1696,44 @@
                                                     {notas.slice(0, 5).map(n => {
                                                         const conf = getStatusConfig(n.status);
                                                         return (
-                                                            <div key={n.id} className="p-4 flex items-center justify-between hover:bg-slate-50/80 transition-colors">
-                                                                <div className="flex items-center gap-3">
-                                                                    <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center shrink-0"><FileText size={18}/></div>
-                                                                    <div>
+                                                            <div key={n.id} className="p-4 flex items-center justify-between hover:bg-slate-50/80 transition-colors gap-3">
+                                                                <div className="flex items-center gap-3 min-w-0">
+                                                                    <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                                                                        <FileText size={18}/>
+                                                                    </div>
+                                                                    <div className="min-w-0">
                                                                         <div className="flex items-center gap-2">
                                                                             <span className="font-bold text-slate-800 text-sm">NF #{n.numero || 'S/N'}</span>
-                                                                            {n.observacao && <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-semibold flex items-center gap-1"><MessageSquare size={10}/> Justificada</span>}
+                                                                            {n.observacao && (
+                                                                                <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-semibold flex items-center gap-1">
+                                                                                    <MessageSquare size={10}/> Justificada
+                                                                                </span>
+                                                                            )}
                                                                         </div>
-                                                                        <p className="text-xs text-slate-500 font-medium truncate max-w-xs">{n.fornecedor || 'Fornecedor não identificado'}</p>
+                                                                        <p className="text-xs text-slate-500 font-medium truncate">{n.fornecedor || 'Fornecedor não identificado'}</p>
                                                                     </div>
                                                                 </div>
-                                                                <div className="text-right">
-                                                                    <p className="font-extrabold text-slate-800 text-sm font-mono-numbers">R$ {formatMoeda(n.valor)}</p>
-                                                                    <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-bold border ${conf.class} mt-0.5`}>{conf.icon} {conf.label}</span>
+                                                                <div className="flex items-center gap-3 shrink-0">
+                                                                    <div className="text-right">
+                                                                        <p className="font-extrabold text-slate-800 text-sm font-mono-numbers">R$ {formatMoeda(n.valor)}</p>
+                                                                        <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full font-bold border ${conf.class} mt-0.5`}>
+                                                                            {conf.icon} {conf.label}
+                                                                        </span>
+                                                                    </div>
+                                                                    <button 
+                                                                        onClick={() => iniciarEnvioEmail([n.id])}
+                                                                        className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors"
+                                                                        title="Enviar esta nota por e-mail"
+                                                                    >
+                                                                        <Mail size={16}/>
+                                                                    </button>
                                                                 </div>
                                                             </div>
                                                         );
                                                     })}
-                                                    {notas.length === 0 && <div className="p-10 text-center text-xs text-slate-400">Nenhuma nota cadastrada.</div>}
+                                                    {notas.length === 0 && (
+                                                        <div className="p-10 text-center text-xs text-slate-400">Nenhuma nota cadastrada.</div>
+                                                    )}
                                                 </div>
                                             </div>
 
@@ -1569,6 +1742,7 @@
                                                     <h3 className="font-bold text-slate-800 text-sm mb-1">Status Operacional</h3>
                                                     <p className="text-[11px] text-slate-400 mb-6">Proporção dos lançamentos atuais</p>
                                                 </div>
+
                                                 <div className="space-y-5">
                                                     <div>
                                                         <div className="flex justify-between text-xs mb-1.5 font-bold">
@@ -1579,6 +1753,7 @@
                                                             <div className="bg-amber-500 h-full rounded-full transition-all duration-700" style={{ width: `${notas.length ? (metricas.pendentes / notas.length) * 100 : 0}%` }}></div>
                                                         </div>
                                                     </div>
+
                                                     <div>
                                                         <div className="flex justify-between text-xs mb-1.5 font-bold">
                                                             <span className="text-slate-600 flex items-center gap-1.5"><Package size={14} className="text-purple-500"/> Aguard. Amostras</span>
@@ -1588,6 +1763,7 @@
                                                             <div className="bg-purple-500 h-full rounded-full transition-all duration-700" style={{ width: `${notas.length ? (metricas.amostras / notas.length) * 100 : 0}%` }}></div>
                                                         </div>
                                                     </div>
+
                                                     <div>
                                                         <div className="flex justify-between text-xs mb-1.5 font-bold">
                                                             <span className="text-slate-600 flex items-center gap-1.5"><CheckCircle2 size={14} className="text-emerald-500"/> Lançadas</span>
@@ -1598,6 +1774,7 @@
                                                         </div>
                                                     </div>
                                                 </div>
+
                                                 <div className="mt-6 pt-4 border-t border-slate-100 text-center">
                                                     <span className="text-xs font-semibold text-slate-500">
                                                         Taxa de Finalização: <strong className="text-slate-800">{notas.length ? Math.round((metricas.lancadas / notas.length) * 100) : 0}%</strong>
@@ -1621,7 +1798,7 @@
                                     </div>
                                 )}
 
-                                {/* ABA LOTE */}
+                                {/* ABA IMPORTAÇÃO EM LOTE */}
                                 {activeTab === 'lote' && (
                                     <div className="max-w-4xl mx-auto animate-fade-in space-y-6">
                                         <div className="text-center mb-4">
@@ -1633,36 +1810,27 @@
                                 )}
 
                                 {/* ABA CONFIGURAÇÕES DE E-MAIL */}
-                                {activeTab === 'config' && (
-                                    <ConfiguracoesView config={configEmail} onSave={salvarConfigEmail} />
+                                {activeTab === 'configuracoes' && (
+                                    <PainelConfiguracoes config={configEmail} onSave={salvarConfiguracoes} />
                                 )}
 
                                 {/* ABA BASE DE DADOS */}
                                 {activeTab === 'historico' && (
                                     <div className="space-y-4 animate-fade-in flex flex-col h-[calc(100vh-130px)]">
-                                        
-                                        {/* Barra de Filtros e Busca */}
                                         <div className="bg-white p-4 rounded-2xl shadow-soft border border-slate-200 flex flex-col lg:flex-row gap-3 items-center justify-between">
                                             <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
                                                 <button 
                                                     onClick={toggleModoSelecao} 
-                                                    className={`px-3.5 py-2 border rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${modoSelecao ? 'bg-purple-100 border-purple-300 text-purple-800 shadow-sm' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}
+                                                    className={`px-3.5 py-2 border rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${modoSelecao ? 'bg-blue-600 border-blue-600 text-white shadow-sm' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}
                                                 >
-                                                    <CheckSquare size={15}/> {modoSelecao ? 'Sair da Seleção' : 'Selecionar Notas'}
-                                                </button>
-
-                                                <button 
-                                                    onClick={exportarCSV} 
-                                                    className="px-3.5 py-2 border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all flex items-center gap-2"
-                                                >
-                                                    <FileSpreadsheet size={15}/> Exportar Excel
+                                                    <CheckSquare size={15}/> {modoSelecao ? 'Sair da Seleção' : 'Selecionar p/ E-mail'}
                                                 </button>
 
                                                 <div className="relative flex-1 sm:w-64">
                                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15}/>
                                                     <input 
                                                         className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl text-xs font-medium focus:border-blue-500 outline-none bg-slate-50/50" 
-                                                        placeholder="Buscar por NF, fornecedor, motivo..." 
+                                                        placeholder="Buscar NF, fornecedor, AM, motivo..." 
                                                         value={searchTerm} 
                                                         onChange={e => setSearchTerm(e.target.value)} 
                                                     />
@@ -1670,60 +1838,87 @@
                                             </div>
 
                                             <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
-                                                <select value={filtroJustificativa} onChange={e => setFiltroJustificativa(e.target.value)} className="py-2 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer">
+                                                <select 
+                                                    value={filtroJustificativa} 
+                                                    onChange={e => setFiltroJustificativa(e.target.value)} 
+                                                    className="py-2 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer hover:border-slate-300"
+                                                >
                                                     <option value="todas">Todas as Notas</option>
                                                     <option value="com_obs">Com Justificativa</option>
                                                     <option value="sem_obs">Sem Justificativa</option>
                                                 </select>
-                                                <select value={filtroClassificacao} onChange={e => setFiltroClassificacao(e.target.value)} className="py-2 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer">
+
+                                                <select 
+                                                    value={filtroClassificacao} 
+                                                    onChange={e => setFiltroClassificacao(e.target.value)} 
+                                                    className="py-2 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer hover:border-slate-300"
+                                                >
                                                     <option value="todas">Qualquer Cadastro</option>
                                                     <option value="padrao">Padrão</option>
                                                     <option value="sem_cadastro">Sem Cadastro</option>
                                                     <option value="manutencao">Manutenção</option>
                                                 </select>
-                                                <select value={filtroStatus} onChange={e => setFiltroStatus(e.target.value)} className="py-2 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer">
+
+                                                <select 
+                                                    value={filtroStatus} 
+                                                    onChange={e => setFiltroStatus(e.target.value)} 
+                                                    className="py-2 px-3 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 outline-none cursor-pointer hover:border-slate-300"
+                                                >
                                                     <option value="todos">Qualquer Status</option>
                                                     <option value="pendente">Pendentes</option>
                                                     <option value="aguardando_amostra">Aguard. Amostras</option>
                                                     <option value="lancada">Lançadas</option>
                                                 </select>
+
+                                                <button 
+                                                    onClick={exportarCSV}
+                                                    className="py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
+                                                    title="Exportar lista atual para Excel (CSV)"
+                                                >
+                                                    <FileSpreadsheet size={15}/> Exportar Excel
+                                                </button>
                                             </div>
                                         </div>
 
-                                        {/* Barra Flutuante de Ação de E-mail */}
                                         {notasSelecionadas.length > 0 && (
-                                            <div className="bg-indigo-50 border border-indigo-200/90 p-3.5 rounded-xl flex flex-col sm:flex-row justify-between items-center gap-3 animate-fade-in shadow-sm">
+                                            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-3.5 rounded-2xl flex flex-col sm:flex-row justify-between items-center gap-3 animate-fade-in shadow-md">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="bg-indigo-200 text-indigo-800 p-2 rounded-lg"><CheckSquare size={18} /></div>
+                                                    <div className="bg-white/20 p-2 rounded-xl">
+                                                        <Mail size={18} />
+                                                    </div>
                                                     <div>
-                                                        <span className="font-extrabold text-indigo-900 block text-xs">
-                                                            {notasSelecionadas.length === 1 ? '1 nota selecionada' : `${notasSelecionadas.length} notas selecionadas`}
+                                                        <span className="font-extrabold block text-xs sm:text-sm">
+                                                            {notasSelecionadas.length === 1 ? '1 nota fiscal selecionada' : `${notasSelecionadas.length} notas fiscais selecionadas`}
                                                         </span>
-                                                        <span className="text-[11px] text-indigo-700 font-medium">
-                                                            Os anexos PDF/XML serão carregados automaticamente no e-mail.
+                                                        <span className="text-[11px] text-blue-100">
+                                                            Os anexos PDF/XML e destinatários serão carregados automaticamente no preview.
                                                         </span>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-2">
-                                                    <button onClick={() => setNotasSelecionadas([])} className="text-indigo-700 text-xs font-bold hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-colors">
+                                                    <button onClick={() => setNotasSelecionadas([])} className="text-blue-100 hover:text-white text-xs font-bold hover:bg-white/10 px-3 py-2 rounded-xl transition-colors">
                                                         Limpar
                                                     </button>
-                                                    <button onClick={abrirModalEmail} className="bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-2 rounded-xl text-xs font-bold shadow hover:from-indigo-700 hover:to-blue-700 transition-all flex items-center gap-1.5">
-                                                        <Mail size={14}/> Enviar E-mail ({notasSelecionadas.length})
+                                                    <button onClick={() => iniciarEnvioEmail(notasSelecionadas)} className="bg-white text-blue-700 px-4 py-2 rounded-xl text-xs font-extrabold shadow hover:bg-blue-50 transition-all flex items-center gap-1.5">
+                                                        <Send size={14}/> Preparar & Enviar E-mail ({notasSelecionadas.length})
                                                     </button>
                                                 </div>
                                             </div>
                                         )}
 
-                                        {/* Tabela de Notas Fiscais */}
                                         <div className="bg-white rounded-2xl border border-slate-200 shadow-soft flex flex-col flex-1 overflow-hidden min-h-[380px]">
                                             <div className="overflow-x-auto flex-1">
-                                                <table className="w-full text-left text-xs border-collapse min-w-[1100px]">
+                                                <table className="w-full text-left text-xs border-collapse min-w-[1120px]">
                                                     <thead className="bg-slate-50/90 border-b border-slate-200 font-bold text-slate-600 sticky top-0 z-10 text-[11px] uppercase tracking-wider">
                                                         <tr>
                                                             {modoSelecao && (
                                                                 <th className="px-4 py-3.5 w-12 text-center">
-                                                                    <input type="checkbox" className="w-4 h-4 rounded border-slate-300 text-purple-600 cursor-pointer" checked={notasFiltradas.length > 0 && notasSelecionadas.length === notasFiltradas.length} onChange={handleSelectAll} />
+                                                                    <input 
+                                                                        type="checkbox" 
+                                                                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer" 
+                                                                        checked={notasFiltradas.length > 0 && notasSelecionadas.length === notasFiltradas.length}
+                                                                        onChange={handleSelectAll}
+                                                                    />
                                                                 </th>
                                                             )}
                                                             <th className="px-5 py-3.5 whitespace-nowrap">Status</th>
@@ -1762,20 +1957,35 @@
                                                                         const isNaoLancada = n.status !== 'lancada';
 
                                                                         return (
-                                                                            <tr key={n.id} className={`transition-colors ${notasSelecionadas.includes(n.id) ? 'bg-indigo-50/40' : 'hover:bg-slate-50/70'}`}>
+                                                                            <tr key={n.id} className={`transition-colors ${notasSelecionadas.includes(n.id) ? 'bg-blue-50/50' : 'hover:bg-slate-50/70'}`}>
                                                                                 {modoSelecao && (
                                                                                     <td className="px-4 py-3 text-center whitespace-nowrap">
-                                                                                        <input type="checkbox" className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer" checked={notasSelecionadas.includes(n.id)} onChange={() => handleSelectNota(n.id)} />
+                                                                                        <input 
+                                                                                            type="checkbox" 
+                                                                                            className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                                                                            checked={notasSelecionadas.includes(n.id)}
+                                                                                            onChange={() => handleSelectNota(n.id)}
+                                                                                        />
                                                                                     </td>
                                                                                 )}
+
                                                                                 <td className="px-5 py-3 whitespace-nowrap">
-                                                                                    <button onClick={() => alternarStatus(n)} className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all flex items-center gap-1.5 ${stConf.class}`} title="Clique para avançar o status">
+                                                                                    <button 
+                                                                                        onClick={() => alternarStatus(n)} 
+                                                                                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all flex items-center gap-1.5 ${stConf.class}`}
+                                                                                        title="Clique para avançar o status"
+                                                                                    >
                                                                                         {stConf.icon} {stConf.label}
                                                                                     </button>
                                                                                 </td>
+
                                                                                 <td className="px-5 py-3 whitespace-nowrap">
                                                                                     <div className="relative inline-block w-32">
-                                                                                        <select value={n.classificacao || 'padrao'} onChange={(e) => atualizarClassificacao(n.id, e.target.value)} className={`w-full py-1 pl-2 pr-6 border rounded-lg text-xs font-semibold outline-none cursor-pointer appearance-none ${classConf}`}>
+                                                                                        <select 
+                                                                                            value={n.classificacao || 'padrao'} 
+                                                                                            onChange={(e) => atualizarClassificacao(n.id, e.target.value)}
+                                                                                            className={`w-full py-1 pl-2 pr-6 border rounded-lg text-xs font-semibold outline-none cursor-pointer appearance-none ${classConf}`}
+                                                                                        >
                                                                                             <option value="padrao">Padrão</option>
                                                                                             <option value="sem_cadastro">Sem Cadastro</option>
                                                                                             <option value="manutencao">Manutenção</option>
@@ -1783,33 +1993,57 @@
                                                                                         <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none opacity-40"/>
                                                                                     </div>
                                                                                 </td>
+
                                                                                 <td className="px-5 py-3 whitespace-nowrap">
                                                                                     <div className="flex flex-col items-start gap-1">
                                                                                         <span className="font-extrabold text-slate-800 font-mono-numbers">#{n.numero}</span>
-                                                                                        <div className="flex flex-wrap gap-1">
-                                                                                            {n.codigosAmostra && (
-                                                                                                <span onClick={() => setModalAmostra({ ...n, tempCode: n.codigosAmostra, tempCentroCusto: n.centroCusto || '' })} className="text-[10px] text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200 flex items-center gap-1 cursor-pointer font-bold">
-                                                                                                    <Tag size={10}/> {n.codigosAmostra}
-                                                                                                </span>
-                                                                                            )}
-                                                                                            {n.centroCusto && (
-                                                                                                <span onClick={() => setModalAmostra({ ...n, tempCode: n.codigosAmostra || 'AM', tempCentroCusto: n.centroCusto })} className="text-[10px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 flex items-center gap-1 cursor-pointer font-bold">
-                                                                                                    <Building2 size={10}/> {n.centroCusto}
-                                                                                                </span>
-                                                                                            )}
-                                                                                        </div>
+                                                                                        {n.status === 'aguardando_amostra' && (
+                                                                                            <div className="flex flex-wrap gap-1">
+                                                                                                {n.codigosAmostra && (
+                                                                                                    <span 
+                                                                                                        onClick={() => setModalAmostra({ ...n, tempCode: n.codigosAmostra, tempCentroCusto: n.centroCusto || '' })} 
+                                                                                                        className="text-[10px] text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200 flex items-center gap-1 cursor-pointer font-bold" 
+                                                                                                        title="Editar amostra"
+                                                                                                    >
+                                                                                                        <Tag size={10}/> {n.codigosAmostra}
+                                                                                                    </span>
+                                                                                                )}
+                                                                                                {n.centroCusto && (
+                                                                                                    <span 
+                                                                                                        onClick={() => setModalAmostra({ ...n, tempCode: n.codigosAmostra || 'AM', tempCentroCusto: n.centroCusto })} 
+                                                                                                        className="text-[10px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 flex items-center gap-1 cursor-pointer font-bold" 
+                                                                                                        title="Editar CC"
+                                                                                                    >
+                                                                                                        <Building2 size={10}/> {n.centroCusto}
+                                                                                                    </span>
+                                                                                                )}
+                                                                                            </div>
+                                                                                        )}
                                                                                     </div>
                                                                                 </td>
-                                                                                <td className="px-5 py-3 text-slate-700 font-semibold truncate max-w-[200px] whitespace-nowrap">{n.fornecedor || '---'}</td>
-                                                                                <td className="px-5 py-3 max-w-[260px]">
+
+                                                                                <td className="px-5 py-3 text-slate-700 font-semibold truncate max-w-[200px] whitespace-nowrap">
+                                                                                    {n.fornecedor || '---'}
+                                                                                </td>
+
+                                                                                <td className="px-5 py-3 max-w-[250px]">
                                                                                     {isNaoLancada ? (
                                                                                         n.observacao ? (
-                                                                                            <div onClick={() => setModalObservacao({ id: n.id, numero: n.numero, fornecedor: n.fornecedor, textoObs: n.observacao })} className="group flex items-start gap-1.5 p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-200 text-amber-900 cursor-pointer transition-colors">
+                                                                                            <div 
+                                                                                                onClick={() => setModalObservacao({ id: n.id, numero: n.numero, fornecedor: n.fornecedor, textoObs: n.observacao })}
+                                                                                                className="group flex items-start gap-1.5 p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100/80 border border-amber-200 text-amber-900 cursor-pointer transition-colors"
+                                                                                                title="Clique para editar a justificativa"
+                                                                                            >
                                                                                                 <MessageSquare size={13} className="text-amber-600 shrink-0 mt-0.5"/>
-                                                                                                <span className="text-[11px] leading-tight line-clamp-2 font-medium">{n.observacao}</span>
+                                                                                                <span className="text-[11px] leading-tight line-clamp-2 font-medium">
+                                                                                                    {n.observacao}
+                                                                                                </span>
                                                                                             </div>
                                                                                         ) : (
-                                                                                            <button onClick={() => setModalObservacao({ id: n.id, numero: n.numero, fornecedor: n.fornecedor, textoObs: '' })} className="text-[11px] text-amber-700 hover:text-amber-900 bg-amber-50/70 hover:bg-amber-100 border border-dashed border-amber-300 px-2 py-1 rounded-lg flex items-center gap-1 font-semibold transition-colors">
+                                                                                            <button 
+                                                                                                onClick={() => setModalObservacao({ id: n.id, numero: n.numero, fornecedor: n.fornecedor, textoObs: '' })}
+                                                                                                className="text-[11px] text-amber-700 hover:text-amber-900 bg-amber-50/70 hover:bg-amber-100 border border-dashed border-amber-300 px-2 py-1 rounded-lg flex items-center gap-1 font-semibold transition-colors"
+                                                                                            >
                                                                                                 <Plus size={11}/> Adicionar Motivo
                                                                                             </button>
                                                                                         )
@@ -1817,17 +2051,30 @@
                                                                                         <span className="text-slate-400 text-[11px] italic">Lançamento concluído</span>
                                                                                     )}
                                                                                 </td>
-                                                                                <td className="px-5 py-3 text-right font-extrabold text-slate-800 font-mono-numbers whitespace-nowrap">R$ {formatMoeda(n.valor)}</td>
+
+                                                                                <td className="px-5 py-3 text-right font-extrabold text-slate-800 font-mono-numbers whitespace-nowrap">
+                                                                                    R$ {formatMoeda(n.valor)}
+                                                                                </td>
+
                                                                                 <td className="px-5 py-3 text-center whitespace-nowrap">
                                                                                     {n.arquivoNome ? (
-                                                                                        <button onClick={() => abrirVisualizacao(n)} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Visualizar documento"><Paperclip size={16}/></button>
+                                                                                        <button onClick={() => abrirVisualizacao(n)} className="p-1.5 text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors" title={`Abrir ${n.arquivoNome}`}>
+                                                                                            <Paperclip size={15}/>
+                                                                                        </button>
                                                                                     ) : (
                                                                                         <span className="text-slate-300">-</span>
                                                                                     )}
                                                                                 </td>
+
                                                                                 <td className="px-5 py-3 text-right whitespace-nowrap">
                                                                                     <div className="flex justify-end items-center gap-1">
-                                                                                        <button onClick={() => { setNotasSelecionadas([n.id]); abrirModalEmail(); }} className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Enviar por e-mail"><Mail size={15}/></button>
+                                                                                        <button 
+                                                                                            onClick={() => iniciarEnvioEmail([n.id])} 
+                                                                                            className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" 
+                                                                                            title="Enviar esta nota por e-mail com anexo"
+                                                                                        >
+                                                                                            <Mail size={15}/>
+                                                                                        </button>
                                                                                         <button onClick={() => setEditingNota(n)} className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Editar"><Pencil size={15}/></button>
                                                                                         {n.status !== 'lancada' && (
                                                                                             <button onClick={() => marcarLancada(n.id)} className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors" title="Marcar como lançada"><CheckCircle2 size={15}/></button>
@@ -1844,10 +2091,11 @@
                                                     )}
                                                 </table>
                                             </div>
+
                                             <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-between items-center text-xs font-bold text-slate-500">
                                                 <span>{notasFiltradas.length} de {notas.length} notas listadas</span>
                                                 <span className="text-slate-800 font-mono-numbers">
-                                                    Subtotal: R$ {formatMoeda(notasFiltradas.reduce((acc, n) => acc + (parseFloat(n.valor) || 0), 0))}
+                                                    Subtotal Filtrado: R$ {formatMoeda(notasFiltradas.reduce((acc, n) => acc + (parseFloat(n.valor) || 0), 0))}
                                                 </span>
                                             </div>
                                         </div>
@@ -1860,86 +2108,118 @@
             );
         }
 
-        // Nova Tela de Configurações de E-mail e Contatos
-        function ConfiguracoesView({ config, onSave }) {
-            const [localConfig, setLocalConfig] = useState(config);
+        // Painel de Configurações de E-mail, Destinatários Padrão, Assinatura e Webhook Gmail
+        function PainelConfiguracoes({ config, onSave }) {
+            const [paraPadrao, setParaPadrao] = useState(config.paraPadrao || []);
+            const [ccPadrao, setCcPadrao] = useState(config.ccPadrao || []);
+            const [contatosFrequentes, setContatosFrequentes] = useState(config.contatosFrequentes || []);
+            const [assinaturaNome, setAssinaturaNome] = useState(config.assinaturaNome || '');
+            const [assinaturaCargo, setAssinaturaCargo] = useState(config.assinaturaCargo || '');
+            const [webhookUrl, setWebhookUrl] = useState(config.webhookUrl || '');
 
             useEffect(() => {
-                setLocalConfig(config);
+                setParaPadrao(config.paraPadrao || []);
+                setCcPadrao(config.ccPadrao || []);
+                setContatosFrequentes(config.contatosFrequentes || []);
+                setAssinaturaNome(config.assinaturaNome || '');
+                setAssinaturaCargo(config.assinaturaCargo || '');
+                setWebhookUrl(config.webhookUrl || '');
             }, [config]);
 
-            const handleSalvar = (e) => {
+            const handleSubmit = (e) => {
                 e.preventDefault();
-                onSave(localConfig);
+                onSave({
+                    paraPadrao,
+                    ccPadrao,
+                    contatosFrequentes,
+                    assinaturaNome,
+                    assinaturaCargo,
+                    webhookUrl
+                });
             };
 
             return (
-                <form onSubmit={handleSalvar} className="max-w-3xl mx-auto space-y-6 animate-fade-in">
-                    <div className="bg-white p-6 rounded-2xl shadow-soft border border-slate-200">
+                <form onSubmit={handleSubmit} className="max-w-3xl mx-auto space-y-6 animate-fade-in">
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-soft">
                         <h2 className="text-xl font-black text-slate-800 flex items-center gap-2">
-                            <Settings className="text-indigo-600" size={22}/> Configurações de E-mail & Automação
+                            <Settings size={20} className="text-blue-600"/> Configurações de E-mail & Automação
                         </h2>
                         <p className="text-xs text-slate-500 mt-1">
-                            Defina os destinatários padrão, contatos frequentes e a assinatura que aparecerá automaticamente nos seus e-mails.
+                            Deixe salvos os destinatários padrão, pessoas em cópia (CC), contatos rápidos e a URL do seu Google Apps Script (Gmail) para envio direto em 1 clique.
                         </p>
                     </div>
 
-                    <div className="bg-white p-6 rounded-2xl shadow-soft border border-slate-200 space-y-5">
-                        <EmailChipsInput
-                            label="Destinatários Padrão (Para)"
-                            emails={localConfig.destinatariosPadrao || []}
-                            onChange={list => setLocalConfig({ ...localConfig, destinatariosPadrao: list })}
-                            placeholder="ex: fiscal@doremus.com.br"
-                            sugestoes={localConfig.contatosFrequentes || []}
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-soft space-y-5">
+                        <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-3">
+                            <Users size={16} className="text-blue-600"/> Destinatários Automáticos
+                        </h3>
+
+                        <EmailChipsInput 
+                            label="Destinatários Padrão (Campo 'Para')" 
+                            emails={paraPadrao} 
+                            setEmails={setParaPadrao} 
+                            placeholder="Ex: classificacao@doremus.com.br (Aperte Enter)"
                         />
 
-                        <EmailChipsInput
-                            label="Cópia Padrão (CC)"
-                            emails={localConfig.ccPadrao || []}
-                            onChange={list => setLocalConfig({ ...localConfig, ccPadrao: list })}
-                            placeholder="ex: gestor@doremus.com.br"
-                            sugestoes={localConfig.contatosFrequentes || []}
+                        <EmailChipsInput 
+                            label="Pessoas Sempre em Cópia (Campo 'CC')" 
+                            emails={ccPadrao} 
+                            setEmails={setCcPadrao} 
+                            placeholder="Ex: gestor@doremus.com.br (Aperte Enter)"
                         />
 
-                        <EmailChipsInput
-                            label="Agenda de Contatos Frequentes (Autocomplete)"
-                            emails={localConfig.contatosFrequentes || []}
-                            onChange={list => setLocalConfig({ ...localConfig, contatosFrequentes: list })}
-                            placeholder="Adicione e-mails para aparecerem nas sugestões rápidas..."
+                        <EmailChipsInput 
+                            label="Outros Contatos Frequentes (Botões Rápidos +)" 
+                            emails={contatosFrequentes} 
+                            setEmails={setContatosFrequentes} 
+                            placeholder="Adicione e-mails da equipe para seleção rápida..."
                         />
+                    </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-soft space-y-4">
+                        <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-3">
+                            <User size={16} className="text-indigo-600"/> Assinatura Opcional & Integração Gmail
+                        </h3>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label className="label-premium">Nome na Assinatura (Opcional)</label>
-                                <input className="input-premium" value={localConfig.assinaturaNome || ''} onChange={e => setLocalConfig({ ...localConfig, assinaturaNome: e.target.value })} placeholder="Ex: Seu Nome" />
+                                <label className="label-premium">Seu Nome na Assinatura (Opcional)</label>
+                                <input 
+                                    className="input-premium" 
+                                    placeholder="Deixe em branco para apenas 'Atenciosamente,'" 
+                                    value={assinaturaNome} 
+                                    onChange={e => setAssinaturaNome(e.target.value)} 
+                                />
                             </div>
                             <div>
                                 <label className="label-premium">Cargo / Setor (Opcional)</label>
-                                <input className="input-premium" value={localConfig.assinaturaCargo || ''} onChange={e => setLocalConfig({ ...localConfig, assinaturaCargo: e.target.value })} placeholder="Opcional" />
+                                <input 
+                                    className="input-premium" 
+                                    placeholder="Deixe em branco se não quiser exibir" 
+                                    value={assinaturaCargo} 
+                                    onChange={e => setAssinaturaCargo(e.target.value)} 
+                                />
                             </div>
                         </div>
 
-                        <div className="pt-4 border-t border-slate-100">
-                            <label className="label-premium text-indigo-700 flex items-center gap-1.5">
-                                <Send size={13}/> URL de Webhook para Envio Direto (Opcional)
-                            </label>
-                            <input
-                                type="url"
-                                className="input-premium font-mono text-xs"
-                                value={localConfig.webhookUrl || ''}
-                                onChange={e => setLocalConfig({ ...localConfig, webhookUrl: e.target.value })}
-                                placeholder="https://hook.us1.make.com/seu-webhook-aqui"
+                        <div className="pt-2">
+                            <label className="label-premium text-indigo-700"><Send size={13}/> URL de Webhook / Google Apps Script (Gmail)</label>
+                            <input 
+                                className="input-premium font-mono text-xs" 
+                                placeholder="https://script.google.com/macros/s/.../exec" 
+                                value={webhookUrl} 
+                                onChange={e => setWebhookUrl(e.target.value)} 
                             />
                             <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-                                Para disparar o e-mail com <strong>anexos PDF/XML diretamente do navegador</strong> sem abrir o Outlook/Gmail, cole a URL de um Webhook (Make, Zapier, n8n ou seu backend Node.js/PHP). O sistema enviará um POST JSON contendo <code>to</code>, <code>cc</code>, <code>subject</code>, <code>html</code> e <code>attachments</code>.
+                                Cole aqui a URL gerada no <strong>Google Apps Script</strong> (terminada em <code>/exec</code>) para disparar o e-mail com os anexos PDF/XML diretamente pelo seu Gmail.
                             </p>
                         </div>
+                    </div>
 
-                        <div className="flex justify-end pt-2">
-                            <button type="submit" className="bg-indigo-600 text-white px-6 py-2.5 rounded-xl font-bold hover:bg-indigo-700 transition-all flex items-center gap-2 shadow-sm">
-                                <Save size={16}/> Salvar Configurações
-                            </button>
-                        </div>
+                    <div className="flex justify-end">
+                        <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl font-bold text-xs shadow-sm flex items-center gap-2 transition-all">
+                            <Save size={16}/> Salvar Configurações
+                        </button>
                     </div>
                 </form>
             );
@@ -1947,6 +2227,7 @@
 
         const extrairDados = async (file) => {
             const dataHoje = new Date().toISOString().split('T')[0];
+            
             if (file.name.toLowerCase().endsWith('.pdf')) {
                 try {
                     const ab = await file.arrayBuffer();
@@ -1960,21 +2241,29 @@
                     const valorM = text.match(/R\$\s*([\d\.]+,\d{2})/i) || text.match(/Valor.*?([\d\.]+,\d{2})/i);
                     const numM = text.match(/(?:NF|N[oó]ta|Nº|N)\s*[:.-]?\s*0*(\d+)/i);
                     let numLimpo = '';
-                    if (numM) numLimpo = numM[1];
-                    else {
+                    if (numM) {
+                        numLimpo = numM[1];
+                    } else {
                         const fallbackM = text.match(/(?:N\s+)?0*(\d{4,})/i);
                         if(fallbackM) numLimpo = fallbackM[1];
                     }
+                    
                     let emitente = '';
                     const emitMatch = text.match(/(?:IDENTIFICA[CÇ][AÃ]O DO EMITENTE|NOME\/RAZ[AÃ]O SOCIAL|RAZ[AÃ]O SOCIAL)[:\s]+([A-ZÀ-Ú0-9\s\.\&\-]{5,60})/i);
                     if (emitMatch) emitente = emitMatch[1].trim();
-                    const isAmostra = text.toLowerCase().includes('amostra') || text.toLowerCase().includes('brinde');
+
+                    // Mais restritivo para não marcar falsos positivos de amostra em PDFs normais
+                    let isAmostra = false;
+                    if (/(?:amostra\s+gr[aá]tis|remessa\s+de\s+amostra)/i.test(text)) {
+                        isAmostra = true;
+                    }
+
                     return {
                         numero: numLimpo,
                         fornecedor: emitente,
                         dataLancamento: dataHoje,
                         valor: valorM ? valorM[1].replace(/\./g, '').replace(',', '.') : '',
-                        isAmostra,
+                        isAmostra: isAmostra,
                         classificacao: 'padrao',
                         observacao: ''
                     };
@@ -1984,17 +2273,20 @@
             } else {
                 const text = await file.text();
                 const xml = new DOMParser().parseFromString(text, "text/xml");
-                const get = t => xml.getElementsByTagName(t)[0]?.textContent || '';
-                const natOp = get('natOp').toLowerCase();
+                const getTag = t => xml.getElementsByTagName(t)[0]?.textContent || '';
+                
+                const natOp = getTag('natOp').toLowerCase();
                 const isAmostra = natOp.includes('amostra') || natOp.includes('brinde');
-                let numeroXml = get('nNF') || get('Numero') || get('NfseNumero') || '';
+
+                let numeroXml = getTag('nNF') || getTag('Numero') || getTag('NfseNumero') || '';
                 numeroXml = numeroXml.replace(/^0+/, ''); 
+
                 return {
                     numero: numeroXml,
-                    fornecedor: xml.getElementsByTagName('emit')[0]?.getElementsByTagName('xNome')[0]?.textContent || get('RazaoSocial') || '',
+                    fornecedor: xml.getElementsByTagName('emit')[0]?.getElementsByTagName('xNome')[0]?.textContent || getTag('RazaoSocial') || '',
                     dataLancamento: dataHoje,
-                    valor: get('vNF') || get('ValorServicos') || get('ValorLiquidoNfse') || '',
-                    isAmostra,
+                    valor: getTag('vNF') || getTag('ValorServicos') || getTag('ValorLiquidoNfse') || '',
+                    isAmostra: isAmostra,
                     classificacao: 'padrao',
                     observacao: ''
                 };
@@ -2004,8 +2296,15 @@
         function FormIndividual({ onSave }) {
             const dataHoje = new Date().toISOString().split('T')[0];
             const estadoInicial = { 
-                numero: '', fornecedor: '', dataLancamento: dataHoje, valor: '', 
-                status: 'pendente', classificacao: 'padrao', codigosAmostra: '', centroCusto: '', observacao: ''
+                numero: '', 
+                fornecedor: '', 
+                dataLancamento: dataHoje, 
+                valor: '', 
+                status: 'pendente', 
+                classificacao: 'padrao', 
+                codigosAmostra: '', 
+                centroCusto: '',
+                observacao: ''
             };
             const [f, setF] = useState(estadoInicial);
             const [arq, setArq] = useState(null);
@@ -2016,15 +2315,29 @@
                 if(!file) return; 
                 setLendo(true);
                 const d = await extrairDados(file); 
-                setF(p => ({ ...p, ...d, status: d.isAmostra ? 'aguardando_amostra' : 'pendente', codigosAmostra: d.isAmostra ? 'AM' : '' }));
+                setF(p => ({
+                    ...p, 
+                    ...d, 
+                    status: d.isAmostra ? 'aguardando_amostra' : 'pendente',
+                    codigosAmostra: d.isAmostra ? 'AM' : '' 
+                }));
                 const reader = new FileReader(); 
-                reader.onload = (ev) => { setArq({ name: file.name, data: ev.target.result }); setLendo(false); };
+                reader.onload = (ev) => { 
+                    setArq({ name: file.name, data: ev.target.result }); 
+                    setLendo(false); 
+                };
                 reader.readAsDataURL(file);
             };
 
             const submitForm = (e) => {
                 e.preventDefault();
-                onSave({ ...f, id: gerarID(), arquivoNome: arq?.name, arquivoDataUrl: arq?.data, dataUpload: new Date().toISOString() });
+                onSave({
+                    ...f, 
+                    id: gerarID(), 
+                    arquivoNome: arq?.name, 
+                    arquivoDataUrl: arq?.data, 
+                    dataUpload: new Date().toISOString() 
+                });
                 setF(estadoInicial);
                 setArq(null);
             };
@@ -2060,7 +2373,19 @@
                         <div>
                             <label className="label-premium">Status Inicial</label>
                             <div className="relative">
-                                <select className="input-premium cursor-pointer appearance-none pr-8 font-semibold" value={f.status} onChange={e => setF({...f, status: e.target.value})}>
+                                <select 
+                                    className="input-premium cursor-pointer appearance-none pr-8 font-semibold" 
+                                    value={f.status} 
+                                    onChange={e => {
+                                        const st = e.target.value;
+                                        setF({
+                                            ...f, 
+                                            status: st,
+                                            codigosAmostra: st === 'aguardando_amostra' ? (f.codigosAmostra || 'AM') : '',
+                                            centroCusto: st === 'aguardando_amostra' ? f.centroCusto : ''
+                                        });
+                                    }}
+                                >
                                     <option value="pendente">Pendente</option>
                                     <option value="aguardando_amostra">Aguard. Amostra</option>
                                     <option value="lancada">Lançada</option>
@@ -2071,8 +2396,15 @@
 
                         {f.status !== 'lancada' && (
                             <div className="md:col-span-2 bg-amber-50/80 p-4 rounded-xl border border-amber-200">
-                                <label className="label-premium text-amber-800 flex items-center gap-1.5"><MessageSquare size={13}/> Justificativa da Pendência (Opcional)</label>
-                                <input className="input-premium border-amber-200 focus:border-amber-500 text-xs bg-white" placeholder="Ex: Aguardando conferência física de lote / frete pendente" value={f.observacao} onChange={e => setF({...f, observacao: e.target.value})} />
+                                <label className="label-premium text-amber-800 flex items-center gap-1.5">
+                                    <MessageSquare size={13}/> Justificativa da Pendência (Opcional)
+                                </label>
+                                <input 
+                                    className="input-premium border-amber-200 focus:border-amber-500 text-xs bg-white" 
+                                    placeholder="Ex: Aguardando conferência física de lote / frete pendente" 
+                                    value={f.observacao} 
+                                    onChange={e => setF({...f, observacao: e.target.value})} 
+                                />
                             </div>
                         )}
 
@@ -2091,7 +2423,7 @@
                     </div>
 
                     <div className="flex justify-end">
-                        <button type="submit" className="bg-blue-600 text-white px-6 py-2.5 rounded-xl font-bold hover:bg-blue-700 transition-all flex items-center gap-2 shadow-sm">
+                        <button type="submit" className="bg-blue-600 text-white px-6 py-2.5 rounded-xl font-bold hover:bg-blue-700 transition-all flex items-center gap-2 shadow-sm text-xs">
                             <Save size={16}/> Salvar Registro
                         </button>
                     </div>
@@ -2108,8 +2440,21 @@
                 const files = Array.from(e.target.files);
                 const novas = await Promise.all(files.map(async file => {
                     const d = await extrairDados(file);
-                    const b64 = await new Promise(res => { const r = new FileReader(); r.onload = ev => res(ev.target.result); r.readAsDataURL(file); });
-                    return { ...d, id: gerarID(), arquivoNome: file.name, arquivoDataUrl: b64, status: d.isAmostra ? 'aguardando_amostra' : 'pendente', dataUpload: new Date().toISOString() };
+                    const b64 = await new Promise(res => { 
+                        const r = new FileReader(); 
+                        r.onload = ev => res(ev.target.result); 
+                        r.readAsDataURL(file); 
+                    });
+                    const definedStatus = d.isAmostra ? 'aguardando_amostra' : 'pendente';
+                    return { 
+                        ...d, 
+                        id: gerarID(), 
+                        arquivoNome: file.name, 
+                        arquivoDataUrl: b64, 
+                        status: definedStatus, 
+                        codigosAmostra: d.isAmostra ? 'AM' : null,
+                        dataUpload: new Date().toISOString() 
+                    };
                 }));
                 setL(prev => [...prev, ...novas]); 
                 setP(false);
@@ -2125,22 +2470,27 @@
                         <p className="font-extrabold text-lg text-slate-800">Arraste múltiplos arquivos aqui</p>
                         <p className="text-slate-500 font-medium text-xs mt-1">Carregue simultaneamente dezenas de XMLs ou PDFs.</p>
                     </div>
+                    
                     {l.length > 0 && (
                         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-soft animate-fade-in">
                             <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex justify-between items-center text-xs">
-                                <span className="font-extrabold text-slate-800 bg-white px-2.5 py-1 rounded border border-slate-200">{l.length} {l.length === 1 ? 'Arquivo Pronto' : 'Arquivos Prontos'}</span>
+                                <span className="font-extrabold text-slate-800 bg-white px-2.5 py-1 rounded border border-slate-200">
+                                    {l.length} {l.length === 1 ? 'Arquivo Pronto' : 'Arquivos Prontos'}
+                                </span>
                                 <button onClick={() => setL([])} className="text-rose-600 font-bold hover:underline">Limpar Lista</button>
                             </div>
                             <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 text-xs">
                                 {l.map(x => (
                                     <div key={x.id} className="p-3.5 flex items-center justify-between hover:bg-slate-50">
                                         <div>
-                                            <span className="font-bold text-slate-800 block">NF #{x.numero || 'S/N'}</span>
+                                            <span className="font-bold text-slate-800 block">NF #{x.numero || 'S/N'} {x.fornecedor ? `- ${x.fornecedor}` : ''}</span>
                                             <span className="text-slate-400 truncate max-w-xs block text-[11px]">{x.arquivoNome}</span>
                                         </div>
                                         <div className="flex items-center gap-3">
                                             <span className="font-mono-numbers font-bold text-slate-700">R$ {formatMoeda(x.valor)}</span>
-                                            <button onClick={() => setL(l.filter(it => it.id !== x.id))} className="text-slate-400 hover:text-rose-600 p-1"><Trash2 size={15}/></button>
+                                            <button onClick={() => setL(l.filter(it => it.id !== x.id))} className="text-slate-400 hover:text-rose-600 p-1">
+                                                <Trash2 size={15}/>
+                                            </button>
                                         </div>
                                     </div>
                                 ))}
@@ -2159,13 +2509,18 @@
         function SidebarItem({ active, onClick, icon, label, expanded, badge }) {
             return (
                 <div className="px-1">
-                    <button onClick={onClick} className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all text-xs relative ${active ? 'sidebar-active-brand' : 'text-slate-600 hover:bg-slate-100 font-bold'}`}>
+                    <button 
+                        onClick={onClick} 
+                        className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all text-xs relative ${active ? 'sidebar-active-brand' : 'text-slate-600 hover:bg-slate-100 font-bold'}`}
+                    >
                         <div className="flex items-center gap-3">
                             <span className={`${active ? 'text-blue-600' : 'text-slate-400'}`}>{icon}</span> 
                             <span className={!expanded ? 'hidden' : ''}>{label}</span>
                         </div>
                         {badge > 0 && expanded && (
-                            <span className="bg-amber-100 border border-amber-200 text-amber-800 text-[10px] px-1.5 py-0.5 rounded-full font-extrabold">{badge}</span>
+                            <span className="bg-amber-100 border border-amber-200 text-amber-800 text-[10px] px-1.5 py-0.5 rounded-full font-extrabold">
+                                {badge}
+                            </span>
                         )}
                     </button>
                 </div>
