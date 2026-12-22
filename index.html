@@ -796,12 +796,6 @@
                                 </tbody>
                             </table>
 
-                            ${qtdAnexosAtivos > 0 ? `
-                                <div style="margin-top: 16px; padding: 10px 14px; background-color: #f1f5f9; border-radius: 8px; font-size: 12px; color: #475569;">
-                                    📎 <strong>${qtdAnexosAtivos} ${qtdAnexosAtivos === 1 ? 'arquivo anexado' : 'arquivos anexados'}:</strong> ${anexosEmail.filter(a => a.ativo).map(a => a.nome).join(', ')}
-                                </div>
-                            ` : ''}
-
                             <div style="margin-top: 26px; padding-top: 16px; border-top: 1px solid #e2e8f0;">
                                 <p style="margin: 0; font-size: 13px; color: #64748b;">Atenciosamente,</p>
                                 ${blocoAssinatura}
@@ -857,22 +851,42 @@
                         document.body.removeChild(link);
                     }, idx * 250);
                 });
-                showToast(`Baixando ${ativos.length} anexo(s)...`, "success");
+                showToast(`${ativos.length} anexo(s) baixado(s)!`, "success");
             };
 
-            // Abrir cliente de e-mail padrão (Outlook / Gmail Web) já com Para, CC, Assunto e corpo copiado
+            // Abrir no cliente de e-mail padrão (mailto:) copiando o layout e baixando anexos
             const abrirNoClienteDeEmail = () => {
                 copiarEmailHtml();
-                if (anexosEmail.filter(a => a.ativo).length > 0) {
+                if (anexosEmail.some(a => a.ativo)) {
                     baixarAnexosAtivos();
                 }
-                const toStr = emailPara.join(',');
-                const ccStr = emailCc.join(',');
-                const params = new URLSearchParams();
-                if (ccStr) params.append('cc', ccStr);
-                if (emailAssunto) params.append('subject', emailAssunto);
-                params.append('body', 'O layout formatado foi copiado automaticamente! Pressione Ctrl+V aqui e arraste os anexos baixados.');
-                window.open(`mailto:${toStr}?${params.toString()}`, '_blank');
+                const destinatarios = emailPara.join(',');
+                const params = [];
+                if (emailCc.length > 0) params.push(`cc=${encodeURIComponent(emailCc.join(','))}`);
+                if (emailAssunto) params.push(`subject=${encodeURIComponent(emailAssunto)}`);
+                const query = params.length > 0 ? `?${params.join('&')}` : '';
+                window.location.href = `mailto:${destinatarios}${query}`;
+                showToast("Layout copiado! Cole (Ctrl+V) no corpo do e-mail.", "info");
+            };
+
+            // Marca todas as notas incluídas no e-mail como Lançadas (Concluídas)
+            const concluirNotasEnviadas = async () => {
+                try {
+                    await Promise.all(
+                        notasNoEmail.map(n => update(ref(db, 'notasFiscais/' + n.id), {
+                            status: 'lancada',
+                            codigosAmostra: null,
+                            centroCusto: null
+                        }))
+                    );
+                    setNotasSelecionadas(prev => {
+                        const restantes = prev.filter(id => !notasNoEmail.some(n => n.id === id));
+                        if (restantes.length === 0) setModoSelecao(false);
+                        return restantes;
+                    });
+                } catch (err) {
+                    console.error("Erro ao atualizar status das notas enviadas:", err);
+                }
             };
 
             // Envio Direto pelo Site via Webhook / Google Apps Script (com suporte no-cors para Gmail)
@@ -905,7 +919,8 @@
                                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                                 body: payload
                             });
-                            showToast("E-mail enviado pelo Gmail com todos os anexos!", "success");
+                            await concluirNotasEnviadas();
+                            showToast("E-mail enviado pelo Gmail e nota(s) marcada(s) como concluída(s)!", "success");
                             setModalEmailAberto(false);
                         } else {
                             const res = await fetch(url, {
@@ -914,7 +929,8 @@
                                 body: payload
                             });
                             if (res.ok) {
-                                showToast("E-mail enviado diretamente com todos os anexos!", "success");
+                                await concluirNotasEnviadas();
+                                showToast("E-mail enviado e nota(s) marcada(s) como concluída(s)!", "success");
                                 setModalEmailAberto(false);
                             } else {
                                 throw new Error('Falha no webhook');
